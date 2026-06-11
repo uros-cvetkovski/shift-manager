@@ -26,7 +26,27 @@ export async function middleware(request: NextRequest) {
   );
 
   // Osvežava sesiju ako je token istekao — mora se pozvati u middleware-u.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const isLoginPage = request.nextUrl.pathname.startsWith("/login");
+
+  // Neulogovan korisnik sme samo na /login.
+  if (!user && !isLoginPage) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // Ulogovan korisnik nema šta da traži na /login.
+  if (user && isLoginPage) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   return response;
 }
