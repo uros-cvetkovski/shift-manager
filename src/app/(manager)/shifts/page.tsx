@@ -157,7 +157,7 @@ export default async function ShiftsPage({
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <Link href={`/shifts/${s.id}`} className="group">
                             <span
                               className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                                 s.pool === "zatvoreni"
@@ -167,7 +167,7 @@ export default async function ShiftsPage({
                             >
                               {POOL_LABELS[s.pool]}
                             </span>
-                            <h3 className="mt-2 font-semibold text-zinc-900">
+                            <h3 className="mt-2 font-semibold text-zinc-900 group-hover:text-blue-700 group-hover:underline">
                               {TYPE_LABELS[s.shift_type]}{" "}
                               {cancelled && (
                                 <span className="text-sm font-normal text-red-500">
@@ -178,7 +178,7 @@ export default async function ShiftsPage({
                             <p className="text-sm text-zinc-600">
                               {formatTime(s.start_time)}–{formatTime(s.end_time)}
                             </p>
-                          </div>
+                          </Link>
                           {!cancelled && (
                             <form action={cancelShift}>
                               <input type="hidden" name="id" value={s.id} />
