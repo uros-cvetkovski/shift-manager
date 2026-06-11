@@ -136,8 +136,9 @@ export default function NewShiftForm() {
 
       {noTemplate && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700 sm:col-span-2">
-          Za izabrani dan ne postoji standardni termin (zatvoreni bazen ne radi
-          vikendom) — unesite vreme ručno ili promenite datum.
+          Za izabrani dan i tip smene ne postoji standardni termin (na
+          zatvorenom bazenu vikendom radi samo druga smena) — unesite vreme
+          ručno ili izaberite drugi tip.
         </p>
       )}
 

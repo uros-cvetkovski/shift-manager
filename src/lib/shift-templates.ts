@@ -1,5 +1,6 @@
 // Šabloni smena — radna vremena po bazenu, tipu smene i danu u nedelji.
-// Zatvoreni bazen radi radnim danima; trajanje prve smene zavisi od dana.
+// Zatvoreni bazen: radnim danima prva (pon/sre/pet 06–10, uto/čet 06–09)
+// i druga 13–18; vikendom samo druga smena 13–17.
 // Otvoreni bazen ima ista vremena svakog dana.
 
 export type Pool = "zatvoreni" | "otvoreni";
@@ -41,14 +42,19 @@ export function templateFor(
   const wd = isoWeekday(dateStr);
 
   if (pool === "zatvoreni") {
-    if (wd > 5) return null; // vikendom ne radi
     if (type === "prva") {
+      if (wd > 5) return null; // vikendom nema prve smene
       // pon/sre/pet 06–10, uto/čet 06–09
       return [1, 3, 5].includes(wd)
         ? { start: "06:00", end: "10:00" }
         : { start: "06:00", end: "09:00" };
     }
-    if (type === "druga") return { start: "13:00", end: "18:00" };
+    if (type === "druga") {
+      // radnim danima 13–18, vikendom 13–17
+      return wd > 5
+        ? { start: "13:00", end: "17:00" }
+        : { start: "13:00", end: "18:00" };
+    }
     return null;
   }
 
