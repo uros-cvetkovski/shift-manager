@@ -71,7 +71,6 @@ type ShiftRow = {
   start_time: string;
   end_time: string;
   max_workers: number;
-  status: "active" | "cancelled";
   shift_assignments: { status: string }[];
 };
 
@@ -99,9 +98,10 @@ export default async function DashboardPage({
   const { data } = await supabase
     .from("shifts")
     .select(
-      "id, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status)"
+      "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status)"
     )
     .eq("pool", pool)
+    .eq("status", "active")
     .gte("date", weekStartStr)
     .lte("date", weekEndStr)
     .order("start_time");
@@ -243,17 +243,12 @@ export default async function DashboardPage({
                           const pending = s.shift_assignments.filter(
                             (a) => a.status === "pending"
                           ).length;
-                          const cancelled = s.status === "cancelled";
 
                           return (
                             <Link
                               key={s.id}
                               href={`/shifts/${s.id}`}
-                              className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${
-                                cancelled
-                                  ? "border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
-                                  : TYPE_STYLES[type].pill
-                              }`}
+                              className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
                             >
                               <span className="block text-xs font-semibold">
                                 {formatTime(s.start_time)}–
