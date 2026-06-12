@@ -8,6 +8,7 @@ import {
   type ShiftType,
 } from "@/lib/shift-templates";
 import {
+  DAY_NAMES,
   SHORT_DAY_NAMES,
   addDays,
   formatTime,
@@ -95,18 +96,32 @@ export default async function DashboardPage({
   const todayStr = toISODate(new Date());
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("shifts")
-    .select(
-      "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status)"
-    )
-    .eq("pool", pool)
-    .eq("status", "active")
-    .gte("date", weekStartStr)
-    .lte("date", weekEndStr)
-    .order("start_time");
+  const [shiftsRes, todayRes] = await Promise.all([
+    supabase
+      .from("shifts")
+      .select(
+        "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status)"
+      )
+      .eq("pool", pool)
+      .eq("status", "active")
+      .gte("date", weekStartStr)
+      .lte("date", weekEndStr)
+      .order("start_time"),
+    // Današnje smene izabranog bazena sa imenima odobrenih spasilaca.
+    supabase
+      .from("shifts")
+      .select(
+        "id, shift_type, start_time, end_time, max_workers, shift_assignments(status, user:profiles!user_id(full_name))"
+      )
+      .eq("pool", pool)
+      .eq("status", "active")
+      .eq("date", toISODate(new Date()))
+      .order("start_time"),
+  ]);
 
-  const shifts = (data ?? []) as ShiftRow[];
+  const shifts = (shiftsRes.data ?? []) as ShiftRow[];
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  const todayShifts = (todayRes.data ?? []) as any[];
   const byCell = new Map<string, ShiftRow[]>();
   for (const s of shifts) {
     const key = `${s.date}|${s.shift_type}`;
@@ -284,6 +299,66 @@ export default async function DashboardPage({
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Danas radi */}
+      <div className="border-t border-zinc-200 px-5 py-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          Danas radi —{" "}
+          {DAY_NAMES[(new Date().getDay() + 6) % 7].toLowerCase()},{" "}
+          {new Date().getDate()}. {MONTHS[new Date().getMonth()]}
+        </h2>
+
+        {todayShifts.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-400">
+            Danas nema smena na ovom bazenu.
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {todayShifts.map((s) => {
+              const workers = (s.shift_assignments ?? [])
+                .filter(
+                  (a: { status: string }) => a.status === "approved"
+                )
+                .map(
+                  (a: { user: { full_name: string } | null }) =>
+                    a.user?.full_name ?? "?"
+                );
+
+              return (
+                <Link
+                  key={s.id}
+                  href={`/shifts/${s.id}`}
+                  className={`rounded-xl border p-3 transition-opacity hover:opacity-80 ${
+                    TYPE_STYLES[s.shift_type as ShiftType].pill
+                  }`}
+                >
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">
+                      {TYPE_LABELS[s.shift_type as ShiftType].replace(
+                        " smena",
+                        ""
+                      )}
+                    </span>
+                    <span className="whitespace-nowrap text-xs">
+                      {formatTime(s.start_time)}–{formatTime(s.end_time)}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-sm">
+                    {workers.length > 0 ? (
+                      workers.join(", ")
+                    ) : (
+                      <span className="opacity-60">
+                        još niko nije odobren ({s.max_workers}{" "}
+                        {s.max_workers === 1 ? "mesto" : "mesta"})
+                      </span>
+                    )}
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <p className="px-5 py-3 text-xs text-zinc-400">
