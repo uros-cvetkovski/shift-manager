@@ -1,104 +1,243 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, startOfWeek, toISODate } from "@/lib/dates";
+import {
+  POOL_LABELS,
+  TYPE_LABELS,
+  TYPES_BY_POOL,
+  type Pool,
+  type ShiftType,
+} from "@/lib/shift-templates";
+import {
+  SHORT_DAY_NAMES,
+  addDays,
+  formatShort,
+  formatTime,
+  startOfWeek,
+  toISODate,
+} from "@/lib/dates";
 
-export default async function DashboardPage() {
+type ShiftRow = {
+  id: string;
+  shift_type: ShiftType;
+  date: string;
+  start_time: string;
+  end_time: string;
+  max_workers: number;
+  status: "active" | "cancelled";
+  shift_assignments: { status: string }[];
+};
+
+function formatDateSr(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return `${String(d.getDate()).padStart(2, "0")}.${String(
+    d.getMonth() + 1
+  ).padStart(2, "0")}.${d.getFullYear()}.`;
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string; pool?: string }>;
+}) {
+  const sp = await searchParams;
+  const pool: Pool = sp.pool === "otvoreni" ? "otvoreni" : "zatvoreni";
+
+  const weekStart = startOfWeek(
+    sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week)
+      ? new Date(`${sp.week}T00:00:00`)
+      : new Date()
+  );
+  const weekStartStr = toISODate(weekStart);
+  const weekEndStr = toISODate(addDays(weekStart, 6));
+  const prevWeek = toISODate(addDays(weekStart, -7));
+  const nextWeek = toISODate(addDays(weekStart, 7));
+  const todayStr = toISODate(new Date());
+
   const supabase = await createClient();
+  const { data } = await supabase
+    .from("shifts")
+    .select(
+      "id, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status)"
+    )
+    .eq("pool", pool)
+    .gte("date", weekStartStr)
+    .lte("date", weekEndStr)
+    .order("start_time");
 
-  const weekStart = toISODate(startOfWeek(new Date()));
-  const weekEnd = toISODate(addDays(startOfWeek(new Date()), 6));
+  const shifts = (data ?? []) as ShiftRow[];
+  const byCell = new Map<string, ShiftRow[]>();
+  for (const s of shifts) {
+    const key = `${s.date}|${s.shift_type}`;
+    const list = byCell.get(key) ?? [];
+    list.push(s);
+    byCell.set(key, list);
+  }
 
-  const [shiftsRes, workersRes, pendingA, pendingS, pendingT] =
-    await Promise.all([
-      supabase
-        .from("shifts")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "active")
-        .gte("date", weekStart)
-        .lte("date", weekEnd),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "worker")
-        .eq("is_active", true),
-      supabase
-        .from("shift_assignments")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending"),
-      supabase
-        .from("swap_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending"),
-      supabase
-        .from("time_off_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending"),
-    ]);
+  const types = TYPES_BY_POOL[pool];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  const pendingTotal =
-    (pendingA.count ?? 0) + (pendingS.count ?? 0) + (pendingT.count ?? 0);
-
-  const sections = [
-    {
-      href: "/shifts",
-      emoji: "📅",
-      title: "Smene",
-      desc: "Kreiranje i pregled smena po sedmicama",
-      stat: `${shiftsRes.count ?? 0} ove sedmice`,
-    },
-    {
-      href: "/workers",
-      emoji: "🛟",
-      title: "Radnici",
-      desc: "Nalozi spasilaca i njihovi statusi",
-      stat: `${workersRes.count ?? 0} aktivnih`,
-    },
-    {
-      href: "/approvals",
-      emoji: "✅",
-      title: "Odobrenja",
-      desc: "Prijave na smene, zamene i slobodni dani",
-      stat: pendingTotal > 0 ? `${pendingTotal} čeka` : "sve rešeno",
-      highlight: pendingTotal > 0,
-    },
-    {
-      href: "/reports",
-      emoji: "📊",
-      title: "Izveštaji",
-      desc: "Radni sati po radniku i periodu, export",
-      stat: null,
-    },
-  ];
+  const navBtn =
+    "rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100";
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-900">Početna</h1>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {sections.map((s) => (
+      {/* Gornji red: naslov levo, kontrole desno */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-900">
+            Nedeljni kalendar
+          </h1>
+          <p className="mt-0.5 text-sm text-zinc-500">
+            {formatDateSr(weekStartStr)} — {formatDateSr(weekEndStr)}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/dashboard?week=${prevWeek}&pool=${pool}`} className={navBtn}>
+            ◀
+          </Link>
+          <Link href={`/dashboard?pool=${pool}`} className={navBtn}>
+            Danas
+          </Link>
+          <Link href={`/dashboard?week=${nextWeek}&pool=${pool}`} className={navBtn}>
+            ▶
+          </Link>
+
+          {/* Prekidač bazena */}
+          <div className="flex overflow-hidden rounded-lg border border-zinc-300">
+            {(Object.keys(POOL_LABELS) as Pool[]).map((p) => (
+              <Link
+                key={p}
+                href={`/dashboard?week=${weekStartStr}&pool=${p}`}
+                className={`px-3 py-1.5 text-sm font-medium ${
+                  p === pool
+                    ? "bg-blue-600 text-white"
+                    : "bg-white text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                {POOL_LABELS[p]}
+              </Link>
+            ))}
+          </div>
+
           <Link
-            key={s.href}
-            href={s.href}
-            className="rounded-2xl border border-zinc-200 bg-white p-5 transition-shadow hover:shadow-md"
+            href={`/shifts?new=1&pool=${pool}&week=${weekStartStr}`}
+            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
           >
-            <div className="flex items-start justify-between">
-              <span className="text-2xl">{s.emoji}</span>
-              {s.stat && (
+            ➕ Dodaj smenu
+          </Link>
+        </div>
+      </div>
+
+      {/* Kalendarska mreža */}
+      <div className="mt-6 overflow-x-auto">
+        <div
+          className="grid min-w-[840px] gap-1.5"
+          style={{ gridTemplateColumns: "110px repeat(7, 1fr)" }}
+        >
+          {/* Zaglavlje: ugao + dani */}
+          <div />
+          {days.map((day, i) => {
+            const dayStr = toISODate(day);
+            const isToday = dayStr === todayStr;
+            return (
+              <div
+                key={dayStr}
+                className={`rounded-lg px-2 py-2 text-center text-sm font-semibold ${
+                  isToday ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-700"
+                }`}
+              >
+                {SHORT_DAY_NAMES[i]}
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                    s.highlight
-                      ? "bg-amber-100 text-amber-700"
-                      : "bg-zinc-100 text-zinc-600"
+                  className={`block text-xs font-normal ${
+                    isToday ? "text-blue-100" : "text-zinc-500"
                   }`}
                 >
-                  {s.stat}
+                  {formatShort(day)}
                 </span>
-              )}
+              </div>
+            );
+          })}
+
+          {/* Redovi po tipu smene */}
+          {types.map((type) => (
+            <div key={type} className="contents">
+              <div className="flex items-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-700">
+                {TYPE_LABELS[type]}
+              </div>
+
+              {days.map((day) => {
+                const dayStr = toISODate(day);
+                const cellShifts = byCell.get(`${dayStr}|${type}`) ?? [];
+                const isToday = dayStr === todayStr;
+
+                return (
+                  <div
+                    key={`${dayStr}-${type}`}
+                    className={`flex min-h-[72px] flex-col gap-1.5 rounded-lg border p-1.5 ${
+                      isToday
+                        ? "border-blue-200 bg-blue-50/50"
+                        : "border-zinc-200 bg-white"
+                    }`}
+                  >
+                    {cellShifts.map((s) => {
+                      const approved = s.shift_assignments.filter(
+                        (a) => a.status === "approved"
+                      ).length;
+                      const pending = s.shift_assignments.filter(
+                        (a) => a.status === "pending"
+                      ).length;
+                      const cancelled = s.status === "cancelled";
+                      const full = approved >= s.max_workers;
+
+                      return (
+                        <Link
+                          key={s.id}
+                          href={`/shifts/${s.id}`}
+                          className={`rounded-md border px-2 py-1.5 text-xs transition-colors ${
+                            cancelled
+                              ? "border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
+                              : full
+                                ? "border-green-200 bg-green-50 text-green-800 hover:bg-green-100"
+                                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                          }`}
+                        >
+                          <span className="font-medium">
+                            {formatTime(s.start_time)}–{formatTime(s.end_time)}
+                          </span>
+                          <span className="mt-0.5 block">
+                            🛟 {approved}/{s.max_workers}
+                            {pending > 0 && (
+                              <span className="ml-1 font-medium text-amber-600">
+                                • {pending} čeka
+                              </span>
+                            )}
+                          </span>
+                        </Link>
+                      );
+                    })}
+
+                    <Link
+                      href={`/shifts?new=1&pool=${pool}&type=${type}&date=${dayStr}`}
+                      className={`flex flex-1 items-center justify-center rounded-md border border-dashed border-zinc-200 text-zinc-300 transition-colors hover:border-blue-300 hover:text-blue-500 ${
+                        cellShifts.length > 0 ? "min-h-[24px]" : ""
+                      }`}
+                      title="Dodaj smenu za ovaj termin"
+                    >
+                      +
+                    </Link>
+                  </div>
+                );
+              })}
             </div>
-            <h2 className="mt-2 font-semibold text-zinc-900">{s.title}</h2>
-            <p className="mt-1 text-sm text-zinc-500">{s.desc}</p>
-          </Link>
-        ))}
+          ))}
+        </div>
       </div>
+
+      <p className="mt-3 text-xs text-zinc-400">
+        Klik na termin otvara detalje sa prijavljenima • zeleno = popunjeno •
+        žuto = prijave čekaju odobrenje • + dodaje smenu za taj termin
+      </p>
     </div>
   );
 }

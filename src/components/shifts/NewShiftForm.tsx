@@ -29,12 +29,28 @@ function SubmitButton() {
   );
 }
 
-export default function NewShiftForm() {
-  const [pool, setPool] = useState<Pool>("zatvoreni");
-  const [shiftType, setShiftType] = useState<ShiftType>("prva");
-  const [date, setDate] = useState(() => toISODate(new Date()));
-  const [start, setStart] = useState("06:00");
-  const [end, setEnd] = useState("10:00");
+export default function NewShiftForm({
+  initialPool,
+  initialType,
+  initialDate,
+}: {
+  initialPool?: Pool;
+  initialType?: ShiftType;
+  initialDate?: string;
+}) {
+  const startPool = initialPool ?? "zatvoreni";
+  const startType =
+    initialType && TYPES_BY_POOL[startPool].includes(initialType)
+      ? initialType
+      : TYPES_BY_POOL[startPool][0];
+  const startDate = initialDate ?? toISODate(new Date());
+  const startTpl = templateFor(startPool, startType, startDate);
+
+  const [pool, setPool] = useState<Pool>(startPool);
+  const [shiftType, setShiftType] = useState<ShiftType>(startType);
+  const [date, setDate] = useState(startDate);
+  const [start, setStart] = useState(startTpl?.start ?? "06:00");
+  const [end, setEnd] = useState(startTpl?.end ?? "10:00");
 
   function syncTemplate(p: Pool, t: ShiftType, d: string) {
     const tpl = templateFor(p, t, d);

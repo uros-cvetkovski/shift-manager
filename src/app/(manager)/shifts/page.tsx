@@ -33,14 +33,37 @@ type ShiftRow = {
 export default async function ShiftsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string; created?: string; error?: string }>;
+  searchParams: Promise<{
+    week?: string;
+    created?: string;
+    error?: string;
+    new?: string;
+    pool?: string;
+    type?: string;
+    date?: string;
+  }>;
 }) {
-  const { week, created, error } = await searchParams;
+  const { week, created, error, ...sp } = await searchParams;
+
+  // Prefill iz kalendara na početnoj (dugme + na terminu).
+  const initialPool: Pool | undefined =
+    sp.pool === "zatvoreni" || sp.pool === "otvoreni"
+      ? (sp.pool as Pool)
+      : undefined;
+  const initialType: ShiftType | undefined =
+    sp.type && Object.keys(TYPE_LABELS).includes(sp.type)
+      ? (sp.type as ShiftType)
+      : undefined;
+  const initialDate =
+    sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : undefined;
+  const openForm = sp.new === "1";
 
   const weekStart = startOfWeek(
-    week && /^\d{4}-\d{2}-\d{2}$/.test(week)
-      ? new Date(`${week}T00:00:00`)
-      : new Date()
+    initialDate
+      ? new Date(`${initialDate}T00:00:00`)
+      : week && /^\d{4}-\d{2}-\d{2}$/.test(week)
+        ? new Date(`${week}T00:00:00`)
+        : new Date()
   );
   const weekStartStr = toISODate(weekStart);
   const weekEndStr = toISODate(addDays(weekStart, 6));
@@ -107,12 +130,19 @@ export default async function ShiftsPage({
         </p>
       )}
 
-      <details className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5">
+      <details
+        open={openForm}
+        className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5"
+      >
         <summary className="cursor-pointer font-medium text-blue-700">
           ➕ Nova smena
         </summary>
         <div className="mt-4">
-          <NewShiftForm />
+          <NewShiftForm
+            initialPool={initialPool}
+            initialType={initialType}
+            initialDate={initialDate}
+          />
         </div>
       </details>
 

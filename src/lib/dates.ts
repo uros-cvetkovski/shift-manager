@@ -8,6 +8,8 @@ export const DAY_NAMES = [
   "Nedelja",
 ];
 
+export const SHORT_DAY_NAMES = ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"];
+
 /** Datum u ISO formatu YYYY-MM-DD (lokalna zona). */
 export function toISODate(d: Date): string {
   const y = d.getFullYear();
