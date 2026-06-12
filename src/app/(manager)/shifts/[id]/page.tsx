@@ -7,7 +7,7 @@ import {
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
-import { DAY_NAMES, formatTime, startOfWeek, toISODate } from "@/lib/dates";
+import { DAY_NAMES, formatTime } from "@/lib/dates";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,15 +63,14 @@ export default async function ShiftDetailPage({
 
   const approvedCount =
     assignments.filter((a) => a.status === "approved").length;
-  const weekParam = toISODate(startOfWeek(new Date(`${shift.date}T00:00:00`)));
 
   return (
     <div>
       <Link
-        href={`/shifts?week=${weekParam}`}
+        href="/shifts"
         className="text-sm text-blue-700 hover:underline"
       >
-        ← Nazad na smene
+        ← Nazad na istoriju
       </Link>
 
       <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5">

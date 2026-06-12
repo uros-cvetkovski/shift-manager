@@ -37,7 +37,8 @@ export async function createShift(formData: FormData) {
     notes.length <= 500;
 
   if (!valid) {
-    redirect(`/shifts?error=invalid`);
+    // Ponovo otvori modal na Početnoj sa porukom o grešci.
+    redirect(`/dashboard?new=1&error=invalid`);
   }
 
   const supabase = await createClient();
@@ -58,7 +59,7 @@ export async function createShift(formData: FormData) {
     .limit(1);
 
   if (existing && existing.length > 0) {
-    redirect(`/shifts?week=${weekParam(date)}&error=exists`);
+    redirect(`/dashboard?week=${weekParam(date)}&pool=${pool}&error=exists`);
   }
 
   const { error } = await supabase.from("shifts").insert({
@@ -75,11 +76,14 @@ export async function createShift(formData: FormData) {
   if (error) {
     // 23505 = unique indeks (paralelno kreiranje istog termina).
     const exists = error.code === "23505";
-    redirect(`/shifts?week=${weekParam(date)}&error=${exists ? "exists" : "save"}`);
+    redirect(
+      `/dashboard?week=${weekParam(date)}&pool=${pool}&error=${exists ? "exists" : "save"}`
+    );
   }
 
+  revalidatePath("/dashboard");
   revalidatePath("/shifts");
-  redirect(`/shifts?week=${weekParam(date)}&created=1`);
+  redirect(`/dashboard?week=${weekParam(date)}&pool=${pool}&created=1`);
 }
 
 export async function cancelShift(formData: FormData) {
@@ -96,6 +100,7 @@ export async function cancelShift(formData: FormData) {
 
   if (error) redirect("/shifts?error=save");
 
+  revalidatePath("/dashboard");
   revalidatePath("/shifts");
-  redirect(DATE_RE.test(week) ? `/shifts?week=${week}` : "/shifts");
+  redirect(DATE_RE.test(week) ? `/shifts?week=${week}` : "/shifts?cancelled=1");
 }

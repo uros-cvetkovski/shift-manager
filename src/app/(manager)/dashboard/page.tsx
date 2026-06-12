@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import NewShiftForm from "@/components/shifts/NewShiftForm";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -75,16 +76,34 @@ type ShiftRow = {
   shift_assignments: { status: string }[];
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const ERRORS: Record<string, string> = {
+  invalid: "Podaci nisu ispravni — proverite unos.",
+  exists: "Smena tog tipa već postoji za izabrani dan — može postojati samo jedna.",
+  save: "Čuvanje nije uspelo. Pokušajte ponovo.",
+};
+
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string; pool?: string }>;
+  searchParams: Promise<{
+    week?: string;
+    pool?: string;
+    new?: string;
+    type?: string;
+    date?: string;
+    shift?: string;
+    created?: string;
+    error?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const pool: Pool = sp.pool === "otvoreni" ? "otvoreni" : "zatvoreni";
 
   const weekStart = startOfWeek(
-    sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week)
+    sp.week && DATE_RE.test(sp.week)
       ? new Date(`${sp.week}T00:00:00`)
       : new Date()
   );
@@ -94,6 +113,16 @@ export default async function DashboardPage({
   const prevWeek = toISODate(addDays(weekStart, -7));
   const nextWeek = toISODate(addDays(weekStart, 7));
   const todayStr = toISODate(new Date());
+
+  // Parametri modala (forma za novu smenu / detalji postojeće).
+  const openNew = sp.new === "1";
+  const modalType: ShiftType | undefined =
+    sp.type && Object.keys(TYPE_LABELS).includes(sp.type)
+      ? (sp.type as ShiftType)
+      : undefined;
+  const modalDate = sp.date && DATE_RE.test(sp.date) ? sp.date : undefined;
+  const shiftId = sp.shift && UUID_RE.test(sp.shift) ? sp.shift : undefined;
+  const baseUrl = `/dashboard?week=${weekStartStr}&pool=${pool}`;
 
   const supabase = await createClient();
   const [shiftsRes, todayRes] = await Promise.all([
@@ -122,6 +151,20 @@ export default async function DashboardPage({
   const shifts = (shiftsRes.data ?? []) as ShiftRow[];
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   const todayShifts = (todayRes.data ?? []) as any[];
+
+  // Detalji smene za modal (klik na termin u kalendaru).
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  let shiftDetail: any = null;
+  if (shiftId) {
+    const { data: detail } = await supabase
+      .from("shifts")
+      .select(
+        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, shift_assignments(id, status, user:profiles!user_id(full_name, email))"
+      )
+      .eq("id", shiftId)
+      .single();
+    shiftDetail = detail;
+  }
   const byCell = new Map<string, ShiftRow[]>();
   for (const s of shifts) {
     const key = `${s.date}|${s.shift_type}`;
@@ -198,13 +241,24 @@ export default async function DashboardPage({
           </div>
 
           <Link
-            href={`/shifts?new=1&pool=${pool}&week=${weekStartStr}`}
+            href={`${baseUrl}&new=1`}
             className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
           >
             + Dodaj smenu
           </Link>
         </div>
       </div>
+
+      {sp.created && (
+        <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          Smena je sačuvana. ✅
+        </p>
+      )}
+      {sp.error && !openNew && (
+        <p className="mx-5 mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {ERRORS[sp.error] ?? ERRORS.save}
+        </p>
+      )}
 
       {/* Matrica: tipovi smena × dani */}
       <div className="overflow-x-auto">
@@ -262,7 +316,7 @@ export default async function DashboardPage({
                           return (
                             <Link
                               key={s.id}
-                              href={`/shifts/${s.id}`}
+                              href={`${baseUrl}&shift=${s.id}`}
                               className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
                             >
                               <span className="block whitespace-nowrap text-xs font-semibold">
@@ -284,7 +338,7 @@ export default async function DashboardPage({
 
                         {cell.length === 0 && (
                           <Link
-                            href={`/shifts?new=1&pool=${pool}&type=${type}&date=${dayStr}`}
+                            href={`${baseUrl}&new=1&type=${type}&date=${dayStr}`}
                             title="Dodaj smenu za ovaj termin"
                             className="flex items-center justify-center rounded-xl border border-dashed border-zinc-200 py-3 text-zinc-300 transition-colors hover:border-blue-300 hover:text-blue-500"
                           >
@@ -342,7 +396,7 @@ export default async function DashboardPage({
             return (
               <Link
                 key={type}
-                href={`/shifts/${shift.id}`}
+                href={`${baseUrl}&shift=${shift.id}`}
                 className={`rounded-xl border p-3 transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
               >
                 <p className="flex items-baseline justify-between gap-2">
@@ -375,6 +429,164 @@ export default async function DashboardPage({
         Klik na termin otvara detalje sa prijavljenima • 🛟 odobreno/traženo •
         „čeka” = prijave za odobrenje • + dodaje smenu za taj termin
       </p>
+
+      {/* Modal: nova smena */}
+      {openNew && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <Link
+            href={baseUrl}
+            aria-label="Zatvori"
+            className="absolute inset-0 bg-black/40"
+          />
+          <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-zinc-900">
+                Nova smena
+              </h2>
+              <Link
+                href={baseUrl}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                ✕
+              </Link>
+            </div>
+            {sp.error && (
+              <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                {ERRORS[sp.error] ?? ERRORS.save}
+              </p>
+            )}
+            <div className="mt-4">
+              <NewShiftForm
+                initialPool={pool}
+                initialType={modalType}
+                initialDate={modalDate}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: detalji smene */}
+      {shiftId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <Link
+            href={baseUrl}
+            aria-label="Zatvori"
+            className="absolute inset-0 bg-black/40"
+          />
+          <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-zinc-900">
+                Detalji smene
+              </h2>
+              <Link
+                href={baseUrl}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                ✕
+              </Link>
+            </div>
+
+            {!shiftDetail ? (
+              <p className="mt-4 text-sm text-zinc-500">
+                Smena nije pronađena.
+              </p>
+            ) : (
+              <div className="mt-4">
+                <p className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold text-zinc-900">
+                    {TYPE_LABELS[shiftDetail.shift_type as ShiftType]}
+                    {shiftDetail.status === "cancelled" && (
+                      <span className="ml-2 text-sm font-normal text-red-500">
+                        (otkazana)
+                      </span>
+                    )}
+                  </span>
+                  <span className="whitespace-nowrap text-sm text-zinc-600">
+                    {formatTime(shiftDetail.start_time)}–
+                    {formatTime(shiftDetail.end_time)}
+                  </span>
+                </p>
+                <p className="mt-1 text-sm text-zinc-500">
+                  {POOL_LABELS[shiftDetail.pool as Pool]} •{" "}
+                  {DAY_NAMES[
+                    (new Date(`${shiftDetail.date}T00:00:00`).getDay() + 6) % 7
+                  ]}
+                  , {shiftDetail.date.split("-").reverse().join(".")}.
+                </p>
+                {shiftDetail.notes && (
+                  <p className="mt-2 text-sm italic text-zinc-400">
+                    {shiftDetail.notes}
+                  </p>
+                )}
+
+                {(
+                  [
+                    ["approved", "Odobreni"],
+                    ["pending", "Na čekanju"],
+                    ["rejected", "Odbijeni"],
+                  ] as const
+                ).map(([status, label]) => {
+                  const items = (shiftDetail.shift_assignments ?? []).filter(
+                    (a: { status: string }) => a.status === status
+                  );
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={status} className="mt-4">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                        {label} ({items.length})
+                      </h3>
+                      <ul className="mt-1.5 flex flex-col gap-1">
+                        {items.map(
+                          (a: {
+                            id: string;
+                            user: { full_name: string; email: string } | null;
+                          }) => (
+                            <li
+                              key={a.id}
+                              className="rounded-lg bg-zinc-50 px-3 py-1.5 text-sm text-zinc-700"
+                            >
+                              {a.user?.full_name}{" "}
+                              <span className="text-zinc-400">
+                                ({a.user?.email})
+                              </span>
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    </div>
+                  );
+                })}
+
+                {(shiftDetail.shift_assignments ?? []).length === 0 && (
+                  <p className="mt-4 text-sm text-zinc-400">
+                    Još niko nije prijavljen na ovu smenu.
+                  </p>
+                )}
+
+                <div className="mt-5 flex items-center justify-between">
+                  <Link
+                    href={`/shifts/${shiftDetail.id}`}
+                    className="text-sm text-blue-700 hover:underline"
+                  >
+                    Puna stranica smene →
+                  </Link>
+                  {(shiftDetail.shift_assignments ?? []).some(
+                    (a: { status: string }) => a.status === "pending"
+                  ) && (
+                    <Link
+                      href="/approvals"
+                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                    >
+                      Odluči u Odobrenjima
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { logout } from "@/lib/auth/actions";
 
 const ITEMS = [
   { href: "/dashboard", label: "Početna" },
-  { href: "/shifts", label: "Smene" },
+  { href: "/shifts", label: "Istorija" },
   { href: "/workers", label: "Radnici" },
   { href: "/approvals", label: "Odobrenja" },
   { href: "/reports", label: "Izveštaji" },
