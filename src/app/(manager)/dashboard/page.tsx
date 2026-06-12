@@ -320,10 +320,6 @@ export default async function DashboardPage({
                           const pending = s.shift_assignments.filter(
                             (a) => a.status === "pending"
                           ).length;
-                          // Svi odobreni ručno označeni kao prisutni.
-                          const fullyWorked =
-                            approved > 0 &&
-                            approvedItems.every((a) => a.worked === true);
                           // Odrađena = istekla satnica; u toku = upravo traje.
                           const ended =
                             s.date < todayStr ||
@@ -345,7 +341,6 @@ export default async function DashboardPage({
                             >
                               <span className="block whitespace-nowrap text-xs font-semibold">
                                 {ended && "✓ "}
-                                {fullyWorked && "🛟 "}
                                 {formatTime(s.start_time)}–
                                 {formatTime(s.end_time)}
                               </span>
