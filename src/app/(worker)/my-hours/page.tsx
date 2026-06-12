@@ -6,6 +6,7 @@ import {
   type ShiftType,
 } from "@/lib/shift-templates";
 import { formatTime, startOfWeek, toISODate } from "@/lib/dates";
+import { formatHours, shiftDuration } from "@/lib/hours";
 
 type WorkedShift = {
   date: string;
@@ -15,20 +16,8 @@ type WorkedShift = {
   end_time: string;
 };
 
-/** "06:00:00" → 6.0; "20:30:00" → 20.5 */
-function toHours(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h + m / 60;
-}
-
 function duration(s: WorkedShift): number {
-  return toHours(s.end_time) - toHours(s.start_time);
-}
-
-function formatHours(h: number): string {
-  const whole = Math.floor(h);
-  const minutes = Math.round((h - whole) * 60);
-  return minutes > 0 ? `${whole}h ${minutes}min` : `${whole}h`;
+  return shiftDuration(s.start_time, s.end_time);
 }
 
 function formatDateSr(dateStr: string): string {

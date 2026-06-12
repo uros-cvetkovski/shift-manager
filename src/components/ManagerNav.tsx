@@ -16,7 +16,7 @@ export default function ManagerNav({ name }: { name: string }) {
   const pathname = usePathname();
 
   return (
-    <header className="border-b border-zinc-200 bg-white">
+    <header className="border-b border-zinc-200 bg-white print:hidden">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
         <span className="font-semibold text-zinc-900">Smene 🏊</span>
         <div className="flex items-center gap-3">
