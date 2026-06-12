@@ -309,56 +309,66 @@ export default async function DashboardPage({
           {new Date().getDate()}. {MONTHS[new Date().getMonth()]}
         </h2>
 
-        {todayShifts.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-400">
-            Danas nema smena na ovom bazenu.
-          </p>
-        ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {todayShifts.map((s) => {
-              const workers = (s.shift_assignments ?? [])
-                .filter(
-                  (a: { status: string }) => a.status === "approved"
-                )
-                .map(
-                  (a: { user: { full_name: string } | null }) =>
-                    a.user?.full_name ?? "?"
-                );
+        {/* Fiksne kolone po tipu smene — isti redosled kao u kalendaru */}
+        <div
+          className={`mt-3 grid gap-3 ${
+            types.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+          }`}
+        >
+          {types.map((type) => {
+            const shift = todayShifts.find((s) => s.shift_type === type);
 
+            if (!shift) {
               return (
-                <Link
-                  key={s.id}
-                  href={`/shifts/${s.id}`}
-                  className={`rounded-xl border p-3 transition-opacity hover:opacity-80 ${
-                    TYPE_STYLES[s.shift_type as ShiftType].pill
-                  }`}
+                <div
+                  key={type}
+                  className="rounded-xl border border-dashed border-zinc-200 p-3 text-zinc-400"
                 >
-                  <p className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold">
-                      {TYPE_LABELS[s.shift_type as ShiftType].replace(
-                        " smena",
-                        ""
-                      )}
-                    </span>
-                    <span className="whitespace-nowrap text-xs">
-                      {formatTime(s.start_time)}–{formatTime(s.end_time)}
-                    </span>
+                  <p className="font-semibold">
+                    {TYPE_LABELS[type].replace(" smena", "")}
                   </p>
-                  <p className="mt-1.5 text-sm">
-                    {workers.length > 0 ? (
-                      workers.join(", ")
-                    ) : (
-                      <span className="opacity-60">
-                        još niko nije odobren ({s.max_workers}{" "}
-                        {s.max_workers === 1 ? "mesto" : "mesta"})
-                      </span>
-                    )}
-                  </p>
-                </Link>
+                  <p className="mt-1.5 text-sm">Danas nema ove smene.</p>
+                </div>
               );
-            })}
-          </div>
-        )}
+            }
+
+            const workers = (shift.shift_assignments ?? [])
+              .filter((a: { status: string }) => a.status === "approved")
+              .map(
+                (a: { user: { full_name: string } | null }) =>
+                  a.user?.full_name ?? "?"
+              );
+
+            return (
+              <Link
+                key={type}
+                href={`/shifts/${shift.id}`}
+                className={`rounded-xl border p-3 transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
+              >
+                <p className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold">
+                    {TYPE_LABELS[type].replace(" smena", "")}
+                  </span>
+                  <span className="whitespace-nowrap text-xs">
+                    {formatTime(shift.start_time)}–{formatTime(shift.end_time)}
+                  </span>
+                </p>
+                {workers.length > 0 ? (
+                  <ul className="mt-1.5 text-sm">
+                    {workers.map((name: string, i: number) => (
+                      <li key={i}>{name}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-sm opacity-60">
+                    još niko nije odobren ({shift.max_workers}{" "}
+                    {shift.max_workers === 1 ? "mesto" : "mesta"})
+                  </p>
+                )}
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       <p className="px-5 py-3 text-xs text-zinc-400">
