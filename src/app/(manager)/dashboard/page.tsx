@@ -14,6 +14,7 @@ import {
   SHORT_DAY_NAMES,
   addDays,
   formatTime,
+  nowTimeStr,
   startOfWeek,
   toISODate,
 } from "@/lib/dates";
@@ -114,6 +115,7 @@ export default async function DashboardPage({
   const prevWeek = toISODate(addDays(weekStart, -7));
   const nextWeek = toISODate(addDays(weekStart, 7));
   const todayStr = toISODate(new Date());
+  const nowTime = nowTimeStr();
 
   // Parametri modala (forma za novu smenu / detalji postojeće).
   const openNew = sp.new === "1";
@@ -318,23 +320,32 @@ export default async function DashboardPage({
                           const pending = s.shift_assignments.filter(
                             (a) => a.status === "pending"
                           ).length;
-                          // Odrađena = svi odobreni ručno označeni kao prisutni.
+                          // Svi odobreni ručno označeni kao prisutni.
                           const fullyWorked =
                             approved > 0 &&
                             approvedItems.every((a) => a.worked === true);
+                          // Odrađena = istekla satnica; u toku = upravo traje.
+                          const ended =
+                            s.date < todayStr ||
+                            (s.date === todayStr && s.end_time <= nowTime);
+                          const inProgress =
+                            s.date === todayStr &&
+                            s.start_time <= nowTime &&
+                            nowTime < s.end_time;
 
                           return (
                             <Link
                               key={s.id}
                               href={`${baseUrl}&shift=${s.id}`}
                               className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${
-                                fullyWorked
+                                ended
                                   ? "border-green-300 bg-green-50 text-green-700"
                                   : TYPE_STYLES[type].pill
                               }`}
                             >
                               <span className="block whitespace-nowrap text-xs font-semibold">
-                                {fullyWorked && "✓ "}
+                                {ended && "✓ "}
+                                {fullyWorked && "🛟 "}
                                 {formatTime(s.start_time)}–
                                 {formatTime(s.end_time)}
                               </span>
@@ -347,6 +358,11 @@ export default async function DashboardPage({
                                   </span>
                                 )}
                               </span>
+                              {inProgress && (
+                                <span className="mt-0.5 inline-block animate-pulse rounded-full bg-blue-100 px-1.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">
+                                  u toku
+                                </span>
+                              )}
                             </Link>
                           );
                         })}

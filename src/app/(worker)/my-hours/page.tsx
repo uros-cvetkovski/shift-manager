@@ -5,7 +5,7 @@ import {
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
-import { formatTime, startOfWeek, toISODate } from "@/lib/dates";
+import { formatTime, nowTimeStr, startOfWeek, toISODate } from "@/lib/dates";
 import { formatHours, shiftDuration } from "@/lib/hours";
 
 type WorkedShift = {
@@ -34,6 +34,7 @@ export default async function MyHoursPage() {
   } = await supabase.auth.getUser();
 
   const today = toISODate(new Date());
+  const nowTime = nowTimeStr();
 
   const { data } = await supabase
     .from("shift_assignments")
@@ -45,7 +46,10 @@ export default async function MyHoursPage() {
     // "nije došao" (worked=false) se ne računa u sate
     .or("worked.is.null,worked.eq.true")
     .eq("shift.status", "active")
-    .lte("shift.date", today)
+    // Samo zavrsene smene: prosli dani ili danasnje kojima je istekla satnica.
+    .or(`date.lt.${today},and(date.eq.${today},end_time.lte.${nowTime})`, {
+      referencedTable: "shift",
+    })
     .order("shift(date)", { ascending: false });
 
   const worked = ((data ?? []) as unknown as { shift: WorkedShift }[]).map(
@@ -72,7 +76,7 @@ export default async function MyHoursPage() {
     <div>
       <h1 className="text-xl font-semibold text-zinc-900">Moji sati</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        Računaju se odobrene smene koje su prošle (uključujući danas).
+        Računaju se odobrene smene kojima je istekla satnica.
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">

@@ -6,7 +6,7 @@ import {
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
-import { formatTime, toISODate } from "@/lib/dates";
+import { formatTime, nowTimeStr, toISODate } from "@/lib/dates";
 import { formatHours, shiftDuration } from "@/lib/hours";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,6 +49,9 @@ export default async function ReportsPage({
   const to = sp.to && DATE_RE.test(sp.to) ? sp.to : defaultTo;
   const worker = sp.worker && UUID_RE.test(sp.worker) ? sp.worker : "";
 
+  const todayStr = toISODate(today);
+  const nowTime = nowTimeStr();
+
   const supabase = await createClient();
 
   let query = supabase
@@ -61,6 +64,10 @@ export default async function ReportsPage({
     .eq("shift.status", "active")
     .gte("shift.date", from)
     .lte("shift.date", to)
+    // Samo zavrsene smene ulaze u izvestaj.
+    .or(`date.lt.${todayStr},and(date.eq.${todayStr},end_time.lte.${nowTime})`, {
+      referencedTable: "shift",
+    })
     .order("shift(date)");
 
   if (worker) query = query.eq("user_id", worker);

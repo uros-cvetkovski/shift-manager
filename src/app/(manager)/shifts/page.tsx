@@ -7,16 +7,16 @@ import {
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
-import { DAY_NAMES, formatTime, toISODate } from "@/lib/dates";
+import { DAY_NAMES, formatTime, nowTimeStr, toISODate } from "@/lib/dates";
 
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-type HistoryStatus = "otkazana" | "odradjena" | "danas" | "predstojeca";
+type HistoryStatus = "otkazana" | "odradjena" | "utoku" | "predstojeca";
 
 const STATUS_BADGES: Record<HistoryStatus, { label: string; cls: string }> = {
   odradjena: { label: "Odrađena", cls: "bg-green-100 text-green-700" },
-  danas: { label: "Danas", cls: "bg-blue-100 text-blue-700" },
+  utoku: { label: "U toku", cls: "bg-blue-100 text-blue-700 animate-pulse" },
   predstojeca: { label: "Predstojeća", cls: "bg-zinc-100 text-zinc-600" },
   otkazana: { label: "Otkazana", cls: "bg-red-100 text-red-700" },
 };
@@ -24,7 +24,7 @@ const STATUS_BADGES: Record<HistoryStatus, { label: string; cls: string }> = {
 const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: "", label: "Svi statusi" },
   { value: "odradjena", label: "Odrađene" },
-  { value: "danas", label: "Danas" },
+  { value: "utoku", label: "U toku" },
   { value: "predstojeca", label: "Predstojeće" },
   { value: "otkazana", label: "Otkazane" },
 ];
@@ -44,10 +44,17 @@ type ShiftRow = {
   }[];
 };
 
-function deriveStatus(s: ShiftRow, today: string): HistoryStatus {
+function deriveStatus(
+  s: ShiftRow,
+  today: string,
+  nowTime: string
+): HistoryStatus {
   if (s.status === "cancelled") return "otkazana";
   if (s.date < today) return "odradjena";
-  if (s.date === today) return "danas";
+  if (s.date > today) return "predstojeca";
+  // Danas: status zavisi od satnice smene.
+  if (s.end_time <= nowTime) return "odradjena";
+  if (s.start_time <= nowTime) return "utoku";
   return "predstojeca";
 }
 
@@ -77,6 +84,7 @@ export default async function ShiftsHistoryPage({
     : "";
 
   const today = toISODate(new Date());
+  const nowTime = nowTimeStr();
   const supabase = await createClient();
 
   let query = supabase
@@ -93,7 +101,7 @@ export default async function ShiftsHistoryPage({
   const { data } = await query;
   const all = (data ?? []) as unknown as ShiftRow[];
   const rows = statusFilter
-    ? all.filter((s) => deriveStatus(s, today) === statusFilter)
+    ? all.filter((s) => deriveStatus(s, today, nowTime) === statusFilter)
     : all;
 
   return (
@@ -174,12 +182,12 @@ export default async function ShiftsHistoryPage({
             </thead>
             <tbody>
               {rows.map((s) => {
-                const st = deriveStatus(s, today);
+                const st = deriveStatus(s, today, nowTime);
                 const badge = STATUS_BADGES[st];
                 const workers = s.shift_assignments
                   .filter((a) => a.status === "approved")
                   .map((a) => a.user?.full_name ?? "?");
-                const canCancel = st === "danas" || st === "predstojeca";
+                const canCancel = st === "utoku" || st === "predstojeca";
 
                 return (
                   <tr

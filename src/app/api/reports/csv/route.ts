@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { POOL_LABELS, TYPE_LABELS, type Pool, type ShiftType } from "@/lib/shift-templates";
 import { shiftDuration } from "@/lib/hours";
-import { formatTime } from "@/lib/dates";
+import { formatTime, nowTimeStr, toISODate } from "@/lib/dates";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +54,9 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Bad request", { status: 400 });
   }
 
+  const today = toISODate(new Date());
+  const nowTime = nowTimeStr();
+
   let query = supabase
     .from("shift_assignments")
     .select(
@@ -64,6 +67,9 @@ export async function GET(request: NextRequest) {
     .eq("shift.status", "active")
     .gte("shift.date", from)
     .lte("shift.date", to)
+    .or(`date.lt.${today},and(date.eq.${today},end_time.lte.${nowTime})`, {
+      referencedTable: "shift",
+    })
     .order("shift(date)");
 
   if (worker) query = query.eq("user_id", worker);

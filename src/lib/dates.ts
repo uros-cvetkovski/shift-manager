@@ -45,3 +45,11 @@ export function formatShort(d: Date): string {
 export function formatTime(t: string): string {
   return t.slice(0, 5);
 }
+
+/** Trenutno vreme kao "HH:MM:SS" — za poređenje sa time kolonama iz baze. */
+export function nowTimeStr(): string {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
