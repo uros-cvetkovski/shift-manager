@@ -69,71 +69,71 @@ export default async function ShiftDetailPage({
     <div>
       <Link
         href={`/shifts?week=${weekParam}`}
-        className="text-sm text-blue-700 hover:underline"
+        className="text-sm text-cyan-400 hover:underline"
       >
         ← Nazad na smene
       </Link>
 
-      <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5">
+      <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <span
           className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
             shift.pool === "zatvoreni"
-              ? "bg-indigo-100 text-indigo-700"
-              : "bg-cyan-100 text-cyan-700"
+              ? "bg-indigo-500/15 text-indigo-300"
+              : "bg-cyan-500/15 text-cyan-300"
           }`}
         >
           {POOL_LABELS[shift.pool as Pool]}
         </span>
-        <h1 className="mt-2 text-xl font-semibold text-zinc-900">
+        <h1 className="mt-2 text-xl font-semibold text-slate-100">
           {TYPE_LABELS[shift.shift_type as ShiftType]}{" "}
           {shift.status === "cancelled" && (
-            <span className="text-base font-normal text-red-500">
+            <span className="text-base font-normal text-red-400">
               (otkazana)
             </span>
           )}
         </h1>
-        <p className="mt-1 text-zinc-600">{formatDateSr(shift.date)}</p>
-        <p className="text-zinc-600">
+        <p className="mt-1 text-slate-300">{formatDateSr(shift.date)}</p>
+        <p className="text-slate-300">
           {formatTime(shift.start_time)}–{formatTime(shift.end_time)}
         </p>
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-slate-400">
           🛟 {approvedCount}/{shift.max_workers} odobreno
         </p>
         {shift.notes && (
-          <p className="mt-2 text-sm italic text-zinc-400">{shift.notes}</p>
+          <p className="mt-2 text-sm italic text-slate-500">{shift.notes}</p>
         )}
       </div>
 
       {assignments.length === 0 ? (
-        <p className="mt-6 text-zinc-500">
+        <p className="mt-6 text-slate-400">
           Još niko nije prijavljen na ovu smenu.
         </p>
       ) : (
         groups.map((g) => (
           <section key={g.status} className="mt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
               {STATUS_LABELS[g.status]} ({g.items.length})
             </h2>
             <div className="mt-2 flex flex-col gap-2">
               {g.items.map((a) => (
                 <div
                   key={a.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 ${
                     g.status === "rejected" || g.status === "cancelled"
                       ? "opacity-60"
                       : ""
                   }`}
                 >
                   <div>
-                    <p className="font-medium text-zinc-900">
+                    <p className="font-medium text-slate-100">
                       {a.user?.full_name ?? "Nepoznat"}
                     </p>
-                    <p className="text-sm text-zinc-500">{a.user?.email}</p>
+                    <p className="text-sm text-slate-400">{a.user?.email}</p>
                   </div>
                   {g.status === "pending" && (
                     <Link
                       href="/approvals"
-                      className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+                      className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
                     >
                       Odluči u Odobrenjima →
                     </Link>

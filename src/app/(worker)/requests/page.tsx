@@ -9,12 +9,12 @@ import {
 import { formatTime, toISODate } from "@/lib/dates";
 
 const inputCls =
-  "rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "rounded-lg border border-slate-700 px-3 py-2 text-slate-100 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20";
 
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
-  pending: { label: "Na čekanju", cls: "bg-amber-100 text-amber-700" },
-  approved: { label: "Odobreno", cls: "bg-green-100 text-green-700" },
-  rejected: { label: "Odbijeno", cls: "bg-red-100 text-red-700" },
+  pending: { label: "Na čekanju", cls: "bg-amber-500/100/15 text-amber-300" },
+  approved: { label: "Odobreno", cls: "bg-green-500/100/15 text-green-300" },
+  rejected: { label: "Odbijeno", cls: "bg-red-100 text-red-300" },
 };
 
 function formatDateSr(dateStr: string): string {
@@ -70,23 +70,23 @@ export default async function RequestsPage({
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-zinc-900">Zahtevi</h1>
+      <h1 className="text-xl font-semibold text-slate-100">Zahtevi</h1>
 
       {sent && (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
           Zahtev je poslat menadžeru. ✅
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
           {error === "invalid"
             ? "Podaci nisu ispravni — datumi ne smeju biti u prošlosti."
             : "Slanje nije uspelo. Pokušajte ponovo."}
         </p>
       )}
 
-      <details className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5">
-        <summary className="cursor-pointer font-medium text-blue-700">
+      <details className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <summary className="cursor-pointer font-medium text-cyan-400">
           🏖️ Zahtev za slobodne dane
         </summary>
         <form
@@ -94,7 +94,7 @@ export default async function RequestsPage({
           className="mt-4 grid gap-4 sm:grid-cols-3"
         >
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Od</span>
+            <span className="text-sm font-medium text-slate-300">Od</span>
             <input
               type="date"
               name="date_from"
@@ -104,7 +104,7 @@ export default async function RequestsPage({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Do</span>
+            <span className="text-sm font-medium text-slate-300">Do</span>
             <input
               type="date"
               name="date_to"
@@ -114,7 +114,7 @@ export default async function RequestsPage({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">
+            <span className="text-sm font-medium text-slate-300">
               Razlog (opciono)
             </span>
             <input
@@ -127,7 +127,7 @@ export default async function RequestsPage({
           <div className="sm:col-span-3">
             <button
               type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700"
+              className="rounded-lg bg-red-600 px-4 py-2.5 font-medium text-white hover:bg-red-700"
             >
               Pošalji zahtev
             </button>
@@ -136,26 +136,26 @@ export default async function RequestsPage({
       </details>
 
       <section className="mt-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
           Slobodni dani
         </h2>
         {timeOffs.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-400">Nema zahteva.</p>
+          <p className="mt-2 text-sm text-slate-500">Nema zahteva.</p>
         ) : (
           <div className="mt-2 flex flex-col gap-2">
             {timeOffs.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
               >
                 <div>
-                  <p className="font-medium text-zinc-900">
+                  <p className="font-medium text-slate-100">
                     {formatDateSr(t.date_from)}
                     {t.date_from !== t.date_to &&
                       ` — ${formatDateSr(t.date_to)}`}
                   </p>
                   {t.reason && (
-                    <p className="text-sm italic text-zinc-400">„{t.reason}”</p>
+                    <p className="text-sm italic text-slate-500">„{t.reason}”</p>
                   )}
                 </div>
                 <StatusBadge status={t.status} />
@@ -166,11 +166,11 @@ export default async function RequestsPage({
       </section>
 
       <section className="mt-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
           Zamene smena
         </h2>
         {swaps.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-slate-500">
             Nema zahteva. Zamenu tražite sa stranice „Raspored”.
           </p>
         ) : (
@@ -188,14 +188,14 @@ export default async function RequestsPage({
               return (
                 <div
                   key={s.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
                 >
                   <div>
-                    <p className="font-medium text-zinc-900">
+                    <p className="font-medium text-slate-100">
                       → {s.target?.full_name ?? "?"}
                     </p>
                     {shift && (
-                      <p className="text-sm text-zinc-600">
+                      <p className="text-sm text-slate-300">
                         {formatDateSr(shift.date)} • {POOL_LABELS[shift.pool]} •{" "}
                         {TYPE_LABELS[shift.shift_type]} (
                         {formatTime(shift.start_time)}–
@@ -203,7 +203,7 @@ export default async function RequestsPage({
                       </p>
                     )}
                     {s.message && (
-                      <p className="text-sm italic text-zinc-400">
+                      <p className="text-sm italic text-slate-500">
                         „{s.message}”
                       </p>
                     )}

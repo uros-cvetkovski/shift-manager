@@ -16,15 +16,15 @@ export default function ManagerNav({ name }: { name: string }) {
   const pathname = usePathname();
 
   return (
-    <header className="border-b border-zinc-200 bg-white print:hidden">
+    <header className="border-b border-slate-800 bg-slate-900 print:hidden">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <span className="font-semibold text-zinc-900">Smene 🏊</span>
+        <span className="font-semibold text-slate-100">🛟 Smene</span>
         <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-zinc-500 sm:inline">{name}</span>
+          <span className="hidden text-sm text-slate-400 sm:inline">{name}</span>
           <form action={logout}>
             <button
               type="submit"
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
+              className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
             >
               Odjavi se
             </button>
@@ -40,8 +40,8 @@ export default function ManagerNav({ name }: { name: string }) {
               href={item.href}
               className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                 active
-                  ? "bg-blue-600 text-white"
-                  : "text-zinc-600 hover:bg-zinc-100"
+                  ? "bg-red-600 text-white"
+                  : "text-slate-300 hover:bg-slate-800"
               }`}
             >
               {item.label}

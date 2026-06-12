@@ -94,23 +94,23 @@ export default async function ShiftsPage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-zinc-900">Smene</h1>
+        <h1 className="text-xl font-semibold text-slate-100">Smene</h1>
         <div className="flex items-center gap-2 text-sm">
           <Link
             href={`/shifts?week=${prevWeek}`}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
           >
             ◀ Prethodna
           </Link>
           <Link
             href="/shifts"
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
           >
             Danas
           </Link>
           <Link
             href={`/shifts?week=${nextWeek}`}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
           >
             Sledeća ▶
           </Link>
@@ -118,12 +118,12 @@ export default async function ShiftsPage({
       </div>
 
       {created && (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
           Smena je sačuvana. ✅
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
           {error === "invalid"
             ? "Podaci nisu ispravni — proverite unos."
             : "Čuvanje nije uspelo. Pokušajte ponovo."}
@@ -132,9 +132,9 @@ export default async function ShiftsPage({
 
       <details
         open={openForm}
-        className="mt-4 rounded-2xl border border-zinc-200 bg-white p-5"
+        className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-5"
       >
-        <summary className="cursor-pointer font-medium text-blue-700">
+        <summary className="cursor-pointer font-medium text-cyan-400">
           ➕ Nova smena
         </summary>
         <div className="mt-4">
@@ -157,7 +157,7 @@ export default async function ShiftsPage({
             <section key={dayStr}>
               <h2
                 className={`text-sm font-semibold uppercase tracking-wide ${
-                  isToday ? "text-blue-700" : "text-zinc-500"
+                  isToday ? "text-cyan-400" : "text-slate-400"
                 }`}
               >
                 {DAY_NAMES[i]} {formatShort(day)}
@@ -165,7 +165,7 @@ export default async function ShiftsPage({
               </h2>
 
               {dayShifts.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-400">Nema smena.</p>
+                <p className="mt-2 text-sm text-slate-500">Nema smena.</p>
               ) : (
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {dayShifts.map((s) => {
@@ -180,10 +180,10 @@ export default async function ShiftsPage({
                     return (
                       <div
                         key={s.id}
-                        className={`rounded-2xl border bg-white p-4 ${
+                        className={`rounded-2xl border bg-slate-900 p-4 ${
                           cancelled
-                            ? "border-zinc-200 opacity-50"
-                            : "border-zinc-200"
+                            ? "border-slate-800 opacity-50"
+                            : "border-slate-800"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -191,21 +191,21 @@ export default async function ShiftsPage({
                             <span
                               className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                                 s.pool === "zatvoreni"
-                                  ? "bg-indigo-100 text-indigo-700"
-                                  : "bg-cyan-100 text-cyan-700"
+                                  ? "bg-indigo-500/15 text-indigo-300"
+                                  : "bg-cyan-500/15 text-cyan-300"
                               }`}
                             >
                               {POOL_LABELS[s.pool]}
                             </span>
-                            <h3 className="mt-2 font-semibold text-zinc-900 group-hover:text-blue-700 group-hover:underline">
+                            <h3 className="mt-2 font-semibold text-slate-100 group-hover:text-cyan-400 group-hover:underline">
                               {TYPE_LABELS[s.shift_type]}{" "}
                               {cancelled && (
-                                <span className="text-sm font-normal text-red-500">
+                                <span className="text-sm font-normal text-red-400">
                                   (otkazana)
                                 </span>
                               )}
                             </h3>
-                            <p className="text-sm text-zinc-600">
+                            <p className="text-sm text-slate-300">
                               {formatTime(s.start_time)}–{formatTime(s.end_time)}
                             </p>
                           </Link>
@@ -219,19 +219,19 @@ export default async function ShiftsPage({
                               />
                               <button
                                 type="submit"
-                                className="rounded-lg border border-red-200 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                                className="rounded-lg border border-red-500/30 px-2.5 py-1 text-xs text-red-400 hover:bg-red-500/100/10"
                               >
                                 Otkaži
                               </button>
                             </form>
                           )}
                         </div>
-                        <p className="mt-2 text-sm text-zinc-500">
+                        <p className="mt-2 text-sm text-slate-400">
                           🛟 {approved}/{s.max_workers} odobreno
                           {pending > 0 && ` • ${pending} na čekanju`}
                         </p>
                         {s.notes && (
-                          <p className="mt-1 text-sm italic text-zinc-400">
+                          <p className="mt-1 text-sm italic text-slate-500">
                             {s.notes}
                           </p>
                         )}

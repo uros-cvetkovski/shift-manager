@@ -14,7 +14,7 @@ import {
 import { toISODate } from "@/lib/dates";
 
 const inputCls =
-  "rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "rounded-lg border border-slate-700 px-3 py-2 text-slate-100 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -22,7 +22,7 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+      className="rounded-lg bg-red-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
     >
       {pending ? "Čuvam…" : "Sačuvaj smenu"}
     </button>
@@ -82,7 +82,7 @@ export default function NewShiftForm({
   return (
     <form action={createShift} className="grid gap-4 sm:grid-cols-2">
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-700">Bazen</span>
+        <span className="text-sm font-medium text-slate-300">Bazen</span>
         <select
           name="pool"
           value={pool}
@@ -98,7 +98,7 @@ export default function NewShiftForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-700">Tip smene</span>
+        <span className="text-sm font-medium text-slate-300">Tip smene</span>
         <select
           name="shift_type"
           value={shiftType}
@@ -114,7 +114,7 @@ export default function NewShiftForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-700">Datum</span>
+        <span className="text-sm font-medium text-slate-300">Datum</span>
         <input
           type="date"
           name="date"
@@ -127,7 +127,7 @@ export default function NewShiftForm({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Od</span>
+          <span className="text-sm font-medium text-slate-300">Od</span>
           <input
             type="time"
             name="start_time"
@@ -138,7 +138,7 @@ export default function NewShiftForm({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Do</span>
+          <span className="text-sm font-medium text-slate-300">Do</span>
           <input
             type="time"
             name="end_time"
@@ -151,7 +151,7 @@ export default function NewShiftForm({
       </div>
 
       {noTemplate && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700 sm:col-span-2">
+        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-300 sm:col-span-2">
           Za izabrani dan i tip smene ne postoji standardni termin (na
           zatvorenom bazenu vikendom radi samo druga smena) — unesite vreme
           ručno ili izaberite drugi tip.
@@ -159,7 +159,7 @@ export default function NewShiftForm({
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-700">
+        <span className="text-sm font-medium text-slate-300">
           Broj spasilaca
         </span>
         <input
@@ -174,7 +174,7 @@ export default function NewShiftForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-zinc-700">
+        <span className="text-sm font-medium text-slate-300">
           Napomena (opciono)
         </span>
         <input

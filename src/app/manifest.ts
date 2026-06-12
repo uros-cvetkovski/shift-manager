@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Upravljanje smenama i radnim satima spasilaca",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#2563eb",
+    background_color: "#020617",
+    theme_color: "#dc2626",
     icons: [
       {
         src: "/icon.svg",
