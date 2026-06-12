@@ -29,7 +29,7 @@ export default async function ManagerLayout({
   return (
     <div className="flex flex-1 flex-col bg-zinc-50">
       <ManagerNav name={profile.full_name} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         {children}
       </main>
     </div>

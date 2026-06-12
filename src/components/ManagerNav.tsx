@@ -17,7 +17,7 @@ export default function ManagerNav({ name }: { name: string }) {
 
   return (
     <header className="border-b border-zinc-200 bg-white print:hidden">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <span className="font-semibold text-zinc-900">Smene 🏊</span>
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-zinc-500 sm:inline">{name}</span>
@@ -31,7 +31,7 @@ export default function ManagerNav({ name }: { name: string }) {
           </form>
         </div>
       </div>
-      <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
+      <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
         {ITEMS.map((item) => {
           const active = pathname.startsWith(item.href);
           return (

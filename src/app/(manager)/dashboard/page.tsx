@@ -193,7 +193,7 @@ export default async function DashboardPage({
 
       {/* Matrica: tipovi smena × dani */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-sm">
+        <table className="w-full min-w-[1100px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-zinc-200">
               <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -250,11 +250,11 @@ export default async function DashboardPage({
                               href={`/shifts/${s.id}`}
                               className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
                             >
-                              <span className="block text-xs font-semibold">
+                              <span className="block whitespace-nowrap text-xs font-semibold">
                                 {formatTime(s.start_time)}–
                                 {formatTime(s.end_time)}
                               </span>
-                              <span className="block text-xs">
+                              <span className="block whitespace-nowrap text-xs">
                                 🛟 {approved}/{s.max_workers}
                                 {pending > 0 && (
                                   <span className="font-semibold">
