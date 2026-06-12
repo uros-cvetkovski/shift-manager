@@ -1,0 +1,187 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { toISODate } from "@/lib/dates";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Prekida zahtev ako pozivalac nije aktivan radnik; vraća njegov id. */
+async function requireActiveWorker(): Promise<string> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, is_active")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || !profile.is_active) redirect("/");
+  if (profile.role !== "worker") redirect("/dashboard");
+  return user.id;
+}
+
+export async function applyForShift(formData: FormData) {
+  const shiftId = String(formData.get("shift_id") ?? "");
+  if (!UUID_RE.test(shiftId)) redirect("/available-shifts?error=invalid");
+
+  const userId = await requireActiveWorker();
+  const supabase = await createClient();
+
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select("date, status, max_workers, shift_assignments(status)")
+    .eq("id", shiftId)
+    .single();
+
+  if (!shift || shift.status !== "active" || shift.date < toISODate(new Date())) {
+    redirect("/available-shifts?error=unavailable");
+  }
+
+  const approved = (shift.shift_assignments ?? []).filter(
+    (a: { status: string }) => a.status === "approved"
+  ).length;
+  if (approved >= shift.max_workers) {
+    redirect("/available-shifts?error=full");
+  }
+
+  // RLS dozvoljava insert samo za sebe i samo kao 'pending'.
+  const { error } = await supabase
+    .from("shift_assignments")
+    .insert({ shift_id: shiftId, user_id: userId });
+
+  if (error) {
+    const duplicate = error.code === "23505"; // unique violation
+    redirect(`/available-shifts?error=${duplicate ? "already" : "save"}`);
+  }
+
+  revalidatePath("/available-shifts");
+  revalidatePath("/my-schedule");
+  redirect("/available-shifts?applied=1");
+}
+
+export async function withdrawApplication(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!UUID_RE.test(id)) redirect("/my-schedule?error=invalid");
+
+  const userId = await requireActiveWorker();
+  const supabase = await createClient();
+
+  // Brisati sme samo svoju pending prijavu (i RLS to garantuje).
+  const { error } = await supabase
+    .from("shift_assignments")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("status", "pending");
+
+  if (error) redirect("/my-schedule?error=save");
+
+  revalidatePath("/my-schedule");
+  revalidatePath("/available-shifts");
+  redirect("/my-schedule?withdrawn=1");
+}
+
+export async function requestSwap(formData: FormData) {
+  const assignmentId = String(formData.get("assignment_id") ?? "");
+  const targetUserId = String(formData.get("target_user_id") ?? "");
+  const message = String(formData.get("message") ?? "").trim();
+
+  if (
+    !UUID_RE.test(assignmentId) ||
+    !UUID_RE.test(targetUserId) ||
+    message.length > 300
+  ) {
+    redirect("/my-schedule?error=invalid");
+  }
+
+  const userId = await requireActiveWorker();
+  if (targetUserId === userId) redirect("/my-schedule?error=invalid");
+
+  const supabase = await createClient();
+
+  // Zamena važi samo za sopstvenu odobrenu smenu koja nije prošla.
+  const { data: assignment } = await supabase
+    .from("shift_assignments")
+    .select("user_id, status, shifts(date, status)")
+    .eq("id", assignmentId)
+    .single();
+
+  const shift = assignment?.shifts as unknown as
+    | { date: string; status: string }
+    | null;
+
+  if (
+    !assignment ||
+    assignment.user_id !== userId ||
+    assignment.status !== "approved" ||
+    !shift ||
+    shift.status !== "active" ||
+    shift.date < toISODate(new Date())
+  ) {
+    redirect("/my-schedule?error=invalid");
+  }
+
+  // Kolega mora biti aktivan radnik.
+  const { data: target } = await supabase
+    .from("profiles")
+    .select("role, is_active")
+    .eq("id", targetUserId)
+    .single();
+
+  if (!target || target.role !== "worker" || !target.is_active) {
+    redirect("/my-schedule?error=invalid");
+  }
+
+  const { error } = await supabase.from("swap_requests").insert({
+    assignment_id: assignmentId,
+    requester_id: userId,
+    target_user_id: targetUserId,
+    message: message || null,
+    status: "pending",
+  });
+
+  if (error) redirect("/my-schedule?error=save");
+
+  revalidatePath("/my-schedule");
+  revalidatePath("/requests");
+  redirect("/my-schedule?swap=1");
+}
+
+export async function requestTimeOff(formData: FormData) {
+  const dateFrom = String(formData.get("date_from") ?? "");
+  const dateTo = String(formData.get("date_to") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  const today = toISODate(new Date());
+  const valid =
+    DATE_RE.test(dateFrom) &&
+    DATE_RE.test(dateTo) &&
+    dateFrom <= dateTo &&
+    dateFrom >= today &&
+    reason.length <= 300;
+
+  if (!valid) redirect("/requests?error=invalid");
+
+  const userId = await requireActiveWorker();
+  const supabase = await createClient();
+
+  const { error } = await supabase.from("time_off_requests").insert({
+    user_id: userId,
+    date_from: dateFrom,
+    date_to: dateTo,
+    reason: reason || null,
+    status: "pending",
+  });
+
+  if (error) redirect("/requests?error=save");
+
+  revalidatePath("/requests");
+  redirect("/requests?sent=1");
+}
