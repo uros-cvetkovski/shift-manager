@@ -267,15 +267,15 @@ export default async function DashboardPage({
                           );
                         })}
 
-                        <Link
-                          href={`/shifts?new=1&pool=${pool}&type=${type}&date=${dayStr}`}
-                          title="Dodaj smenu za ovaj termin"
-                          className={`flex items-center justify-center rounded-xl border border-dashed border-zinc-200 text-zinc-300 transition-colors hover:border-blue-300 hover:text-blue-500 ${
-                            cell.length === 0 ? "py-3" : "py-0.5"
-                          }`}
-                        >
-                          +
-                        </Link>
+                        {cell.length === 0 && (
+                          <Link
+                            href={`/shifts?new=1&pool=${pool}&type=${type}&date=${dayStr}`}
+                            title="Dodaj smenu za ovaj termin"
+                            className="flex items-center justify-center rounded-xl border border-dashed border-zinc-200 py-3 text-zinc-300 transition-colors hover:border-blue-300 hover:text-blue-500"
+                          >
+                            +
+                          </Link>
+                        )}
                       </div>
                     </td>
                   );

@@ -57,6 +57,12 @@ create table public.shifts (
 
 create index idx_shifts_date on public.shifts(date);
 
+-- Najviše jedna AKTIVNA smena po bazenu, tipu i danu.
+-- Otkazana smena ne blokira kreiranje zamenske za isti termin.
+create unique index one_active_shift_per_slot
+  on public.shifts (pool, shift_type, date)
+  where status = 'active';
+
 -- ------------------------------------------------------------
 -- 3. SHIFT_ASSIGNMENTS — prijave radnika na smene
 -- ------------------------------------------------------------

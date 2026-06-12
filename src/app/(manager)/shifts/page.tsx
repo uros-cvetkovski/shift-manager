@@ -126,7 +126,9 @@ export default async function ShiftsPage({
         <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error === "invalid"
             ? "Podaci nisu ispravni — proverite unos."
-            : "Čuvanje nije uspelo. Pokušajte ponovo."}
+            : error === "exists"
+              ? "Smena tog tipa već postoji za izabrani dan — može postojati samo jedna."
+              : "Čuvanje nije uspelo. Pokušajte ponovo."}
         </p>
       )}
 

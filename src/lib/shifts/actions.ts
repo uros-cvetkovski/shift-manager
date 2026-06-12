@@ -46,6 +46,21 @@ export async function createShift(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // Najviše jedna aktivna smena po bazenu, tipu i danu
+  // (u bazi to garantuje parcijalni unique indeks).
+  const { data: existing } = await supabase
+    .from("shifts")
+    .select("id")
+    .eq("pool", pool)
+    .eq("shift_type", shiftType)
+    .eq("date", date)
+    .eq("status", "active")
+    .limit(1);
+
+  if (existing && existing.length > 0) {
+    redirect(`/shifts?week=${weekParam(date)}&error=exists`);
+  }
+
   const { error } = await supabase.from("shifts").insert({
     pool,
     shift_type: shiftType,
@@ -58,8 +73,9 @@ export async function createShift(formData: FormData) {
   });
 
   if (error) {
-    // RLS odbija ne-menadžera; ostale greške ne prikazujemo u detalje.
-    redirect(`/shifts?week=${weekParam(date)}&error=save`);
+    // 23505 = unique indeks (paralelno kreiranje istog termina).
+    const exists = error.code === "23505";
+    redirect(`/shifts?week=${weekParam(date)}&error=${exists ? "exists" : "save"}`);
   }
 
   revalidatePath("/shifts");
