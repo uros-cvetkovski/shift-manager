@@ -57,6 +57,7 @@ export default async function ReportsPage({
       "user_id, user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
     )
     .eq("status", "approved")
+    .or("worked.is.null,worked.eq.true")
     .eq("shifts.status", "active")
     .gte("shifts.date", from)
     .lte("shifts.date", to)

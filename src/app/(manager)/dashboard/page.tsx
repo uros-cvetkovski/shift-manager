@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NewShiftForm from "@/components/shifts/NewShiftForm";
+import { setAttendance } from "@/lib/attendance/actions";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -73,7 +74,7 @@ type ShiftRow = {
   start_time: string;
   end_time: string;
   max_workers: number;
-  shift_assignments: { status: string }[];
+  shift_assignments: { status: string; worked: boolean | null }[];
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -129,7 +130,7 @@ export default async function DashboardPage({
     supabase
       .from("shifts")
       .select(
-        "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status)"
+        "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status, worked)"
       )
       .eq("pool", pool)
       .eq("status", "active")
@@ -159,7 +160,7 @@ export default async function DashboardPage({
     const { data: detail } = await supabase
       .from("shifts")
       .select(
-        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, shift_assignments(id, status, user:profiles!user_id(full_name, email))"
+        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, shift_assignments(id, status, worked, user:profiles!user_id(full_name, email))"
       )
       .eq("id", shiftId)
       .single();
@@ -198,6 +199,10 @@ export default async function DashboardPage({
                 {TYPE_LABELS[t].replace(" smena", "")}
               </span>
             ))}
+            <span className="flex items-center gap-1.5 text-sm text-zinc-500">
+              <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
+              Odrađena
+            </span>
           </div>
         </div>
 
@@ -306,20 +311,30 @@ export default async function DashboardPage({
                     <td key={dayStr} className="px-2 py-3 align-middle">
                       <div className="flex flex-col gap-1.5">
                         {cell.map((s) => {
-                          const approved = s.shift_assignments.filter(
+                          const approvedItems = s.shift_assignments.filter(
                             (a) => a.status === "approved"
-                          ).length;
+                          );
+                          const approved = approvedItems.length;
                           const pending = s.shift_assignments.filter(
                             (a) => a.status === "pending"
                           ).length;
+                          // Odrađena = svi odobreni ručno označeni kao prisutni.
+                          const fullyWorked =
+                            approved > 0 &&
+                            approvedItems.every((a) => a.worked === true);
 
                           return (
                             <Link
                               key={s.id}
                               href={`${baseUrl}&shift=${s.id}`}
-                              className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
+                              className={`block rounded-xl border px-2 py-2 text-center transition-opacity hover:opacity-80 ${
+                                fullyWorked
+                                  ? "border-green-300 bg-green-50 text-green-700"
+                                  : TYPE_STYLES[type].pill
+                              }`}
                             >
                               <span className="block whitespace-nowrap text-xs font-semibold">
+                                {fullyWorked && "✓ "}
                                 {formatTime(s.start_time)}–
                                 {formatTime(s.end_time)}
                               </span>
@@ -540,18 +555,101 @@ export default async function DashboardPage({
                         {items.map(
                           (a: {
                             id: string;
+                            worked: boolean | null;
                             user: { full_name: string; email: string } | null;
-                          }) => (
-                            <li
-                              key={a.id}
-                              className="rounded-lg bg-zinc-50 px-3 py-1.5 text-sm text-zinc-700"
-                            >
-                              {a.user?.full_name}{" "}
-                              <span className="text-zinc-400">
-                                ({a.user?.email})
-                              </span>
-                            </li>
-                          )
+                          }) => {
+                            const showAttendance =
+                              status === "approved" &&
+                              shiftDetail.date <= todayStr &&
+                              shiftDetail.status === "active";
+                            const backUrl = `${baseUrl}&shift=${shiftDetail.id}`;
+
+                            return (
+                              <li
+                                key={a.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-1.5 text-sm text-zinc-700"
+                              >
+                                <span>
+                                  {a.user?.full_name}{" "}
+                                  <span className="text-zinc-400">
+                                    ({a.user?.email})
+                                  </span>
+                                </span>
+                                {showAttendance && (
+                                  <span className="flex gap-1">
+                                    <form action={setAttendance}>
+                                      <input
+                                        type="hidden"
+                                        name="assignment_id"
+                                        value={a.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="value"
+                                        value={
+                                          a.worked === true ? "clear" : "true"
+                                        }
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="back"
+                                        value={backUrl}
+                                      />
+                                      <button
+                                        type="submit"
+                                        title={
+                                          a.worked === true
+                                            ? "Poništi oznaku"
+                                            : "Označi da je odradio smenu"
+                                        }
+                                        className={`rounded-lg border px-2 py-0.5 text-xs font-medium ${
+                                          a.worked === true
+                                            ? "border-green-600 bg-green-600 text-white"
+                                            : "border-green-300 text-green-700 hover:bg-green-50"
+                                        }`}
+                                      >
+                                        ✓ Odradio
+                                      </button>
+                                    </form>
+                                    <form action={setAttendance}>
+                                      <input
+                                        type="hidden"
+                                        name="assignment_id"
+                                        value={a.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="value"
+                                        value={
+                                          a.worked === false ? "clear" : "false"
+                                        }
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="back"
+                                        value={backUrl}
+                                      />
+                                      <button
+                                        type="submit"
+                                        title={
+                                          a.worked === false
+                                            ? "Poništi oznaku"
+                                            : "Označi da nije došao (ne računa se u sate)"
+                                        }
+                                        className={`rounded-lg border px-2 py-0.5 text-xs font-medium ${
+                                          a.worked === false
+                                            ? "border-red-600 bg-red-600 text-white"
+                                            : "border-red-200 text-red-600 hover:bg-red-50"
+                                        }`}
+                                      >
+                                        ✗ Nije došao
+                                      </button>
+                                    </form>
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          }
                         )}
                       </ul>
                     </div>

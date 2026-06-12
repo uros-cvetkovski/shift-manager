@@ -71,6 +71,9 @@ create table public.shift_assignments (
   shift_id uuid not null references public.shifts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled')),
+  -- Ručna evidencija prisustva: null = neoznačeno (podrazumevano se
+  -- računa), true = odradio, false = nije došao (ne ulazi u sate).
+  worked boolean,
   decided_by uuid references public.profiles(id),
   decided_at timestamptz,
   created_at timestamptz not null default now(),

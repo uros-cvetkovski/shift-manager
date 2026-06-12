@@ -42,6 +42,8 @@ export default async function MyHoursPage() {
     )
     .eq("user_id", user!.id)
     .eq("status", "approved")
+    // "nije došao" (worked=false) se ne računa u sate
+    .or("worked.is.null,worked.eq.true")
     .eq("shifts.status", "active")
     .lte("shifts.date", today)
     .order("shifts(date)", { ascending: false });
