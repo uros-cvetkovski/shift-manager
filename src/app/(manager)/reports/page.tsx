@@ -58,10 +58,10 @@ export default async function ReportsPage({
     )
     .eq("status", "approved")
     .or("worked.is.null,worked.eq.true")
-    .eq("shifts.status", "active")
-    .gte("shifts.date", from)
-    .lte("shifts.date", to)
-    .order("shifts(date)");
+    .eq("shift.status", "active")
+    .gte("shift.date", from)
+    .lte("shift.date", to)
+    .order("shift(date)");
 
   if (worker) query = query.eq("user_id", worker);
 

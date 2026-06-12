@@ -44,9 +44,9 @@ export default async function MyHoursPage() {
     .eq("status", "approved")
     // "nije došao" (worked=false) se ne računa u sate
     .or("worked.is.null,worked.eq.true")
-    .eq("shifts.status", "active")
-    .lte("shifts.date", today)
-    .order("shifts(date)", { ascending: false });
+    .eq("shift.status", "active")
+    .lte("shift.date", today)
+    .order("shift(date)", { ascending: false });
 
   const worked = ((data ?? []) as unknown as { shift: WorkedShift }[]).map(
     (r) => r.shift

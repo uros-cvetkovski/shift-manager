@@ -74,8 +74,8 @@ export default async function MySchedulePage({
       )
       .eq("user_id", user!.id)
       .in("status", ["pending", "approved"])
-      .gte("shifts.date", weekStartStr)
-      .lte("shifts.date", weekEndStr),
+      .gte("shift.date", weekStartStr)
+      .lte("shift.date", weekEndStr),
     supabase
       .from("profiles")
       .select("id, full_name")
