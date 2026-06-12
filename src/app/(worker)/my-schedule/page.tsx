@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 };
 
 const inputCls =
-  "rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20";
+  "rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 type AssignmentRow = {
   id: string;
@@ -98,23 +98,23 @@ export default async function MySchedulePage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-slate-100">Moj raspored</h1>
+        <h1 className="text-xl font-semibold text-zinc-900">Moj raspored</h1>
         <div className="flex items-center gap-2 text-sm">
           <Link
             href={`/my-schedule?week=${prevWeek}`}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
           >
             ◀ Prethodna
           </Link>
           <Link
             href="/my-schedule"
-            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
           >
             Danas
           </Link>
           <Link
             href={`/my-schedule?week=${nextWeek}`}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
           >
             Sledeća ▶
           </Link>
@@ -122,17 +122,17 @@ export default async function MySchedulePage({
       </div>
 
       {withdrawn && (
-        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Prijava je povučena. ✅
         </p>
       )}
       {swap && (
-        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Zahtev za zamenu je poslat menadžeru. ✅
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {ERRORS[error] ?? ERRORS.save}
         </p>
       )}
@@ -148,7 +148,7 @@ export default async function MySchedulePage({
             <section key={dayStr}>
               <h2
                 className={`text-sm font-semibold uppercase tracking-wide ${
-                  isToday ? "text-cyan-400" : "text-slate-400"
+                  isToday ? "text-blue-700" : "text-zinc-500"
                 }`}
               >
                 {DAY_NAMES[i]} {formatShort(day)}
@@ -156,7 +156,7 @@ export default async function MySchedulePage({
               </h2>
 
               {dayItems.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">Nemate smenu.</p>
+                <p className="mt-2 text-sm text-zinc-400">Nemate smenu.</p>
               ) : (
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {dayItems.map((a) => {
@@ -166,7 +166,7 @@ export default async function MySchedulePage({
                     return (
                       <div
                         key={a.id}
-                        className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 ${
+                        className={`rounded-2xl border border-zinc-200 bg-white p-4 ${
                           cancelled ? "opacity-50" : ""
                         }`}
                       >
@@ -175,21 +175,21 @@ export default async function MySchedulePage({
                             <span
                               className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                                 a.shift.pool === "zatvoreni"
-                                  ? "bg-indigo-500/15 text-indigo-300"
-                                  : "bg-cyan-500/15 text-cyan-300"
+                                  ? "bg-indigo-100 text-indigo-700"
+                                  : "bg-cyan-100 text-cyan-700"
                               }`}
                             >
                               {POOL_LABELS[a.shift.pool]}
                             </span>
-                            <h3 className="mt-2 font-semibold text-slate-100">
+                            <h3 className="mt-2 font-semibold text-zinc-900">
                               {TYPE_LABELS[a.shift.shift_type]}{" "}
                               {cancelled && (
-                                <span className="text-sm font-normal text-red-400">
+                                <span className="text-sm font-normal text-red-500">
                                   (otkazana)
                                 </span>
                               )}
                             </h3>
-                            <p className="text-sm text-slate-300">
+                            <p className="text-sm text-zinc-600">
                               {formatTime(a.shift.start_time)}–
                               {formatTime(a.shift.end_time)}
                             </p>
@@ -197,8 +197,8 @@ export default async function MySchedulePage({
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                               a.status === "approved"
-                                ? "bg-green-500/100/15 text-green-300"
-                                : "bg-amber-500/100/15 text-amber-300"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-amber-100 text-amber-700"
                             }`}
                           >
                             {a.status === "approved"
@@ -212,7 +212,7 @@ export default async function MySchedulePage({
                             <input type="hidden" name="id" value={a.id} />
                             <button
                               type="submit"
-                              className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
+                              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
                             >
                               Povuci prijavu
                             </button>
@@ -224,7 +224,7 @@ export default async function MySchedulePage({
                           future &&
                           colleagues.length > 0 && (
                             <details className="mt-3">
-                              <summary className="cursor-pointer text-sm text-cyan-400">
+                              <summary className="cursor-pointer text-sm text-blue-700">
                                 Zatraži zamenu
                               </summary>
                               <form
@@ -257,7 +257,7 @@ export default async function MySchedulePage({
                                 />
                                 <button
                                   type="submit"
-                                  className="self-start rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+                                  className="self-start rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
                                 >
                                   Pošalji zahtev
                                 </button>

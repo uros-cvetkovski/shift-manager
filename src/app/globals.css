@@ -1,9 +1,8 @@
 @import "tailwindcss";
 
-/* Tamna tema — "ponoćni okean" sa spasilačkim crvenim akcentima. */
 :root {
-  --background: #020617; /* slate-950 */
-  --foreground: #f1f5f9; /* slate-100 */
+  --background: #ffffff;
+  --foreground: #171717;
 }
 
 @theme inline {
@@ -13,35 +12,15 @@
   --font-mono: var(--font-geist-mono);
 }
 
-html {
-  /* Native kontrole (date/time/select) renderuju se tamno. */
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
-}
-
-input,
-select,
-textarea {
-  background-color: transparent;
-}
-
-/* Štampa (izveštaji): uvek crno na belom, bez obzira na temu. */
-@media print {
-  html {
-    color-scheme: light;
-  }
-  body {
-    background: #fff;
-    color: #000;
-  }
-  * {
-    background-color: transparent !important;
-    color: #000 !important;
-    border-color: #cbd5e1 !important;
-  }
+  font-family: Arial, Helvetica, sans-serif;
 }

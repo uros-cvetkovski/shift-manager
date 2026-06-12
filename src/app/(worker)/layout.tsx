@@ -27,7 +27,7 @@ export default async function WorkerLayout({
   if (profile.role === "manager") redirect("/dashboard");
 
   return (
-    <div className="flex flex-1 flex-col bg-slate-950">
+    <div className="flex flex-1 flex-col bg-zinc-50">
       <WorkerNav name={profile.full_name} />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         {children}

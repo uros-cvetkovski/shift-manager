@@ -78,31 +78,31 @@ export default async function AvailableShiftsPage({
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-slate-100">Slobodne smene</h1>
-      <p className="mt-1 text-sm text-slate-400">
+      <h1 className="text-xl font-semibold text-zinc-900">Slobodne smene</h1>
+      <p className="mt-1 text-sm text-zinc-500">
         Naredne 4 sedmice. Prijava čeka odobrenje menadžera.
       </p>
 
       {applied && (
-        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Prijava je poslata — čeka odobrenje menadžera. ✅
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {ERRORS[error] ?? ERRORS.save}
         </p>
       )}
 
       {shifts.length === 0 ? (
-        <p className="mt-6 text-slate-400">
+        <p className="mt-6 text-zinc-500">
           Trenutno nema slobodnih smena. Proverite kasnije. 🌊
         </p>
       ) : (
         <div className="mt-6 flex flex-col gap-6">
           {Array.from(byDate.entries()).map(([date, dayShifts]) => (
             <section key={date}>
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
                 {dayLabel(date)}
               </h2>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -113,23 +113,23 @@ export default async function AvailableShiftsPage({
                   return (
                     <div
                       key={s.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900 p-4"
+                      className="rounded-2xl border border-zinc-200 bg-white p-4"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                               s.pool === "zatvoreni"
-                                ? "bg-indigo-500/15 text-indigo-300"
-                                : "bg-cyan-500/15 text-cyan-300"
+                                ? "bg-indigo-100 text-indigo-700"
+                                : "bg-cyan-100 text-cyan-700"
                             }`}
                           >
                             {POOL_LABELS[s.pool]}
                           </span>
-                          <h3 className="mt-2 font-semibold text-slate-100">
+                          <h3 className="mt-2 font-semibold text-zinc-900">
                             {TYPE_LABELS[s.shift_type]}
                           </h3>
-                          <p className="text-sm text-slate-300">
+                          <p className="text-sm text-zinc-600">
                             {formatTime(s.start_time)}–{formatTime(s.end_time)}
                           </p>
                         </div>
@@ -137,17 +137,17 @@ export default async function AvailableShiftsPage({
                           <input type="hidden" name="shift_id" value={s.id} />
                           <button
                             type="submit"
-                            className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
                           >
                             Prijavi se
                           </button>
                         </form>
                       </div>
-                      <p className="mt-2 text-sm text-slate-400">
+                      <p className="mt-2 text-sm text-zinc-500">
                         🛟 {approved}/{s.max_workers} popunjeno
                       </p>
                       {s.notes && (
-                        <p className="mt-1 text-sm italic text-slate-500">
+                        <p className="mt-1 text-sm italic text-zinc-400">
                           {s.notes}
                         </p>
                       )}

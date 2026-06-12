@@ -32,7 +32,7 @@ function formatDateSr(dateStr: string): string {
 
 function ShiftLine({ shift }: { shift: ShiftInfo }) {
   return (
-    <p className="text-sm text-slate-300">
+    <p className="text-sm text-zinc-600">
       {formatDateSr(shift.date)} • {POOL_LABELS[shift.pool]} •{" "}
       {TYPE_LABELS[shift.shift_type]} ({formatTime(shift.start_time)}–
       {formatTime(shift.end_time)})
@@ -64,7 +64,7 @@ function DecisionButtons({
         <input type="hidden" name="decision" value="rejected" />
         <button
           type="submit"
-          className="rounded-lg border border-red-500/30 px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/100/10"
+          className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
         >
           Odbij
         </button>
@@ -115,38 +115,38 @@ export default async function ApprovalsPage({
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-slate-100">
+      <h1 className="text-xl font-semibold text-zinc-900">
         Odobrenja {total > 0 && `(${total})`}
       </h1>
 
       {done && (
-        <p className="mt-4 rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Odluka je sačuvana. ✅
         </p>
       )}
       {error && (
-        <p className="mt-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {ERRORS[error] ?? ERRORS.save}
         </p>
       )}
 
       {total === 0 && (
-        <p className="mt-6 text-slate-400">Nema zahteva na čekanju. 🎉</p>
+        <p className="mt-6 text-zinc-500">Nema zahteva na čekanju. 🎉</p>
       )}
 
       {assignments.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Prijave na smene ({assignments.length})
           </h2>
           <div className="mt-2 flex flex-col gap-3">
             {assignments.map((a) => (
               <div
                 key={a.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4"
               >
                 <div>
-                  <p className="font-medium text-slate-100">
+                  <p className="font-medium text-zinc-900">
                     {a.user?.full_name}
                   </p>
                   {a.shift && <ShiftLine shift={a.shift} />}
@@ -160,24 +160,24 @@ export default async function ApprovalsPage({
 
       {swaps.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Zamene smena ({swaps.length})
           </h2>
           <div className="mt-2 flex flex-col gap-3">
             {swaps.map((s) => (
               <div
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4"
               >
                 <div>
-                  <p className="font-medium text-slate-100">
+                  <p className="font-medium text-zinc-900">
                     {s.requester?.full_name} → {s.target?.full_name ?? "?"}
                   </p>
                   {s.assignment?.shift && (
                     <ShiftLine shift={s.assignment.shift} />
                   )}
                   {s.message && (
-                    <p className="mt-1 text-sm italic text-slate-500">
+                    <p className="mt-1 text-sm italic text-zinc-400">
                       „{s.message}”
                     </p>
                   )}
@@ -191,26 +191,26 @@ export default async function ApprovalsPage({
 
       {timeOffs.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             Slobodni dani ({timeOffs.length})
           </h2>
           <div className="mt-2 flex flex-col gap-3">
             {timeOffs.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4"
               >
                 <div>
-                  <p className="font-medium text-slate-100">
+                  <p className="font-medium text-zinc-900">
                     {t.user?.full_name}
                   </p>
-                  <p className="text-sm text-slate-300">
+                  <p className="text-sm text-zinc-600">
                     {formatDateSr(t.date_from)}
                     {t.date_from !== t.date_to &&
                       ` — ${formatDateSr(t.date_to)}`}
                   </p>
                   {t.reason && (
-                    <p className="mt-1 text-sm italic text-slate-500">
+                    <p className="mt-1 text-sm italic text-zinc-400">
                       „{t.reason}”
                     </p>
                   )}

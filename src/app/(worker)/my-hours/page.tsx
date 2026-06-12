@@ -68,8 +68,8 @@ export default async function MyHoursPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-slate-100">Moji sati</h1>
-      <p className="mt-1 text-sm text-slate-400">
+      <h1 className="text-xl font-semibold text-zinc-900">Moji sati</h1>
+      <p className="mt-1 text-sm text-zinc-500">
         Računaju se odobrene smene koje su prošle (uključujući danas).
       </p>
 
@@ -77,10 +77,10 @@ export default async function MyHoursPage() {
         {stats.map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-2xl border border-zinc-200 bg-white p-5"
           >
-            <p className="text-sm text-slate-400">{s.label}</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-100">
+            <p className="text-sm text-zinc-500">{s.label}</p>
+            <p className="mt-1 text-2xl font-semibold text-zinc-900">
               {formatHours(s.value)}
             </p>
           </div>
@@ -88,11 +88,11 @@ export default async function MyHoursPage() {
       </div>
 
       <section className="mt-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
           Odrađene smene
         </h2>
         {worked.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-zinc-400">
             Još nema odrađenih smena.
           </p>
         ) : (
@@ -100,18 +100,18 @@ export default async function MyHoursPage() {
             {worked.slice(0, 30).map((s, i) => (
               <div
                 key={`${s.date}-${i}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3"
               >
                 <div>
-                  <p className="font-medium text-slate-100">
+                  <p className="font-medium text-zinc-900">
                     {formatDateSr(s.date)}
                   </p>
-                  <p className="text-sm text-slate-300">
+                  <p className="text-sm text-zinc-600">
                     {POOL_LABELS[s.pool]} • {TYPE_LABELS[s.shift_type]} (
                     {formatTime(s.start_time)}–{formatTime(s.end_time)})
                   </p>
                 </div>
-                <span className="font-medium text-slate-100">
+                <span className="font-medium text-zinc-900">
                   {formatHours(duration(s))}
                 </span>
               </div>

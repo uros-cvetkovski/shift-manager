@@ -77,17 +77,17 @@ export default async function DashboardPage({
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   const navBtn =
-    "rounded-lg border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800";
+    "rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100";
 
   return (
     <div>
       {/* Gornji red: naslov levo, kontrole desno */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-100">
+          <h1 className="text-xl font-semibold text-zinc-900">
             Nedeljni kalendar
           </h1>
-          <p className="mt-0.5 text-sm text-slate-400">
+          <p className="mt-0.5 text-sm text-zinc-500">
             {formatDateSr(weekStartStr)} — {formatDateSr(weekEndStr)}
           </p>
         </div>
@@ -104,15 +104,15 @@ export default async function DashboardPage({
           </Link>
 
           {/* Prekidač bazena */}
-          <div className="flex overflow-hidden rounded-lg border border-slate-700">
+          <div className="flex overflow-hidden rounded-lg border border-zinc-300">
             {(Object.keys(POOL_LABELS) as Pool[]).map((p) => (
               <Link
                 key={p}
                 href={`/dashboard?week=${weekStartStr}&pool=${p}`}
                 className={`px-3 py-1.5 text-sm font-medium ${
                   p === pool
-                    ? "bg-red-600 text-white"
-                    : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+                    ? "bg-blue-600 text-white"
+                    : "bg-white text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
                 {POOL_LABELS[p]}
@@ -122,7 +122,7 @@ export default async function DashboardPage({
 
           <Link
             href={`/shifts?new=1&pool=${pool}&week=${weekStartStr}`}
-            className="rounded-lg bg-red-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
           >
             ➕ Dodaj smenu
           </Link>
@@ -144,13 +144,13 @@ export default async function DashboardPage({
               <div
                 key={dayStr}
                 className={`rounded-lg px-2 py-2 text-center text-sm font-semibold ${
-                  isToday ? "bg-red-600 text-white" : "bg-slate-800 text-slate-300"
+                  isToday ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-700"
                 }`}
               >
                 {SHORT_DAY_NAMES[i]}
                 <span
                   className={`block text-xs font-normal ${
-                    isToday ? "text-red-100" : "text-slate-400"
+                    isToday ? "text-blue-100" : "text-zinc-500"
                   }`}
                 >
                   {formatShort(day)}
@@ -162,7 +162,7 @@ export default async function DashboardPage({
           {/* Redovi po tipu smene */}
           {types.map((type) => (
             <div key={type} className="contents">
-              <div className="flex items-center rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-300">
+              <div className="flex items-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-700">
                 {TYPE_LABELS[type]}
               </div>
 
@@ -176,8 +176,8 @@ export default async function DashboardPage({
                     key={`${dayStr}-${type}`}
                     className={`flex min-h-[72px] flex-col gap-1.5 rounded-lg border p-1.5 ${
                       isToday
-                        ? "border-cyan-500/30 bg-cyan-500/10"
-                        : "border-slate-800 bg-slate-900"
+                        ? "border-blue-200 bg-blue-50/50"
+                        : "border-zinc-200 bg-white"
                     }`}
                   >
                     {cellShifts.map((s) => {
@@ -196,10 +196,10 @@ export default async function DashboardPage({
                           href={`/shifts/${s.id}`}
                           className={`rounded-md border px-2 py-1.5 text-xs transition-colors ${
                             cancelled
-                              ? "border-slate-800 bg-slate-950 text-slate-500 line-through"
+                              ? "border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
                               : full
-                                ? "border-green-500/30 bg-green-500/10 text-green-300 hover:bg-green-500/100/100/20"
-                                : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                                ? "border-green-200 bg-green-50 text-green-800 hover:bg-green-100"
+                                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                           }`}
                         >
                           <span className="font-medium">
@@ -208,7 +208,7 @@ export default async function DashboardPage({
                           <span className="mt-0.5 block">
                             🛟 {approved}/{s.max_workers}
                             {pending > 0 && (
-                              <span className="ml-1 font-medium text-amber-400">
+                              <span className="ml-1 font-medium text-amber-600">
                                 • {pending} čeka
                               </span>
                             )}
@@ -219,7 +219,7 @@ export default async function DashboardPage({
 
                     <Link
                       href={`/shifts?new=1&pool=${pool}&type=${type}&date=${dayStr}`}
-                      className={`flex flex-1 items-center justify-center rounded-md border border-dashed border-slate-800 text-slate-600 transition-colors hover:border-cyan-500/40 hover:text-cyan-300 ${
+                      className={`flex flex-1 items-center justify-center rounded-md border border-dashed border-zinc-200 text-zinc-300 transition-colors hover:border-blue-300 hover:text-blue-500 ${
                         cellShifts.length > 0 ? "min-h-[24px]" : ""
                       }`}
                       title="Dodaj smenu za ovaj termin"
@@ -234,7 +234,7 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-zinc-400">
         Klik na termin otvara detalje sa prijavljenima • zeleno = popunjeno •
         žuto = prijave čekaju odobrenje • + dodaje smenu za taj termin
       </p>
