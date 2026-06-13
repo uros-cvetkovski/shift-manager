@@ -22,7 +22,7 @@ export default function ProfileMenu({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label="Profil"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+        className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
       >
         <UserIcon className="h-7 w-7" />
       </button>

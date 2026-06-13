@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BellIcon } from "@/components/icons";
-import { markAllRead, openNotification } from "@/lib/notifications/actions";
+import { markAllRead, clearAll, openNotification } from "@/lib/notifications/actions";
 import type { NotificationRow } from "@/lib/notifications/get";
 
 function timeAgo(iso: string): string {
@@ -53,18 +53,30 @@ export default function NotificationsBell({
             aria-hidden="true"
           />
           <div className="absolute right-0 z-20 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
-            <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5">
               <span className="font-medium text-zinc-900">Obaveštenja</span>
-              {unread > 0 && (
-                <form action={markAllRead}>
-                  <button
-                    type="submit"
-                    className="text-xs font-medium text-blue-700 hover:underline"
-                  >
-                    Označi sve
-                  </button>
-                </form>
-              )}
+              <div className="flex items-center gap-3">
+                {unread > 0 && (
+                  <form action={markAllRead}>
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-blue-700 hover:underline"
+                    >
+                      Označi sve
+                    </button>
+                  </form>
+                )}
+                {items.length > 0 && (
+                  <form action={clearAll}>
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Obriši sve
+                    </button>
+                  </form>
+                )}
+              </div>
             </div>
 
             {items.length === 0 ? (
