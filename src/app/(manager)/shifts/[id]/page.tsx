@@ -8,6 +8,7 @@ import {
   type ShiftType,
 } from "@/lib/shift-templates";
 import { DAY_NAMES, formatTime } from "@/lib/dates";
+import { effectiveLeadUserId } from "@/lib/lead";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,7 +23,8 @@ type AssignmentRow = {
   id: string;
   status: string;
   created_at: string;
-  user: { full_name: string; email: string } | null;
+  user_id: string;
+  user: { full_name: string; email: string; experience: number } | null;
 };
 
 function formatDateSr(dateStr: string): string {
@@ -45,7 +47,7 @@ export default async function ShiftDetailPage({
   const { data: shift } = await supabase
     .from("shifts")
     .select(
-      "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, shift_assignments(id, status, created_at, user:profiles!user_id(full_name, email))"
+      "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, lead_user_id, shift_assignments(id, status, created_at, user_id, user:profiles!user_id(full_name, email, experience))"
     )
     .eq("id", id)
     .single();
@@ -63,6 +65,7 @@ export default async function ShiftDetailPage({
 
   const approvedCount =
     assignments.filter((a) => a.status === "approved").length;
+  const leadId = effectiveLeadUserId(assignments, shift.lead_user_id);
 
   return (
     <div>
@@ -125,6 +128,11 @@ export default async function ShiftDetailPage({
                 >
                   <div>
                     <p className="font-medium text-zinc-900">
+                      {a.user_id === leadId && g.status === "approved" && (
+                        <span className="mr-1" title="Glavni spasilac">
+                          ⭐
+                        </span>
+                      )}
                       {a.user?.full_name ?? "Nepoznat"}
                     </p>
                     <p className="text-sm text-zinc-500">{a.user?.email}</p>

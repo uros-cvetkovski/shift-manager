@@ -12,6 +12,8 @@ create table public.profiles (
   email text not null,
   full_name text not null,
   role text not null default 'worker' check (role in ('manager', 'worker')),
+  -- Godine iskustva — koristi se za automatski izbor glavnog spasioca.
+  experience integer not null default 0 check (experience >= 0),
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -50,6 +52,9 @@ create table public.shifts (
   max_workers integer not null default 1 check (max_workers > 0),
   notes text,
   status text not null default 'active' check (status in ('active', 'cancelled')),
+  -- Ručno postavljen glavni spasilac (override). NULL = automatski
+  -- (spasilac sa najviše iskustva među odobrenima).
+  lead_user_id uuid references public.profiles(id),
   created_by uuid not null references public.profiles(id),
   created_at timestamptz not null default now(),
   check (start_time < end_time)

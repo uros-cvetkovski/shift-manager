@@ -2,6 +2,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NewShiftForm from "@/components/shifts/NewShiftForm";
 import { setAttendance } from "@/lib/attendance/actions";
+import { setShiftLead } from "@/lib/lead/actions";
+import { effectiveLeadUserId } from "@/lib/lead";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -143,7 +145,7 @@ export default async function DashboardPage({
     supabase
       .from("shifts")
       .select(
-        "id, shift_type, start_time, end_time, max_workers, shift_assignments(status, user:profiles!user_id(full_name))"
+        "id, shift_type, start_time, end_time, max_workers, lead_user_id, shift_assignments(status, user_id, user:profiles!user_id(full_name, experience))"
       )
       .eq("pool", pool)
       .eq("status", "active")
@@ -162,12 +164,21 @@ export default async function DashboardPage({
     const { data: detail } = await supabase
       .from("shifts")
       .select(
-        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, shift_assignments(id, status, worked, user:profiles!user_id(full_name, email))"
+        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, lead_user_id, shift_assignments(id, status, worked, user_id, user:profiles!user_id(full_name, email, experience))"
       )
       .eq("id", shiftId)
       .single();
     shiftDetail = detail;
   }
+  // Glavni spasilac za prikazanu smenu (ručni override ili po iskustvu).
+  const detailLeadId = shiftDetail
+    ? effectiveLeadUserId(
+        shiftDetail.shift_assignments ?? [],
+        shiftDetail.lead_user_id
+      )
+    : null;
+  const detailBackUrl = shiftDetail ? `${baseUrl}&shift=${shiftDetail.id}` : "";
+
   const byCell = new Map<string, ShiftRow[]>();
   for (const s of shifts) {
     const key = `${s.date}|${s.shift_type}`;
@@ -412,12 +423,13 @@ export default async function DashboardPage({
               );
             }
 
-            const workers = (shift.shift_assignments ?? [])
-              .filter((a: { status: string }) => a.status === "approved")
-              .map(
-                (a: { user: { full_name: string } | null }) =>
-                  a.user?.full_name ?? "?"
-              );
+            const approvedItems = (shift.shift_assignments ?? []).filter(
+              (a: { status: string }) => a.status === "approved"
+            );
+            const leadId = effectiveLeadUserId(
+              shift.shift_assignments ?? [],
+              shift.lead_user_id
+            );
 
             return (
               <Link
@@ -433,11 +445,21 @@ export default async function DashboardPage({
                     {formatTime(shift.start_time)}–{formatTime(shift.end_time)}
                   </span>
                 </p>
-                {workers.length > 0 ? (
+                {approvedItems.length > 0 ? (
                   <ul className="mt-1.5 text-sm">
-                    {workers.map((name: string, i: number) => (
-                      <li key={i}>{name}</li>
-                    ))}
+                    {approvedItems.map(
+                      (a: {
+                        user_id: string;
+                        user: { full_name: string } | null;
+                      }) => (
+                        <li key={a.user_id}>
+                          {a.user_id === leadId && (
+                            <span title="Glavni spasilac">⭐ </span>
+                          )}
+                          {a.user?.full_name ?? "?"}
+                        </li>
+                      )
+                    )}
                   </ul>
                 ) : (
                   <p className="mt-1.5 text-sm opacity-60">
@@ -546,6 +568,50 @@ export default async function DashboardPage({
                   </p>
                 )}
 
+                {detailLeadId && (
+                  <p className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <span>
+                      ⭐ Glavni:{" "}
+                      <strong>
+                        {(shiftDetail.shift_assignments ?? []).find(
+                          (a: { user_id: string }) =>
+                            a.user_id === detailLeadId
+                        )?.user?.full_name ?? "?"}
+                      </strong>{" "}
+                      <span className="text-amber-600">
+                        (
+                        {shiftDetail.lead_user_id === detailLeadId
+                          ? "ručno postavljen"
+                          : "automatski — najviše iskustva"}
+                        )
+                      </span>
+                    </span>
+                    {shiftDetail.lead_user_id &&
+                      shiftDetail.status === "active" && (
+                        <form action={setShiftLead}>
+                          <input
+                            type="hidden"
+                            name="shift_id"
+                            value={shiftDetail.id}
+                          />
+                          <input type="hidden" name="value" value="auto" />
+                          <input
+                            type="hidden"
+                            name="back"
+                            value={detailBackUrl}
+                          />
+                          <button
+                            type="submit"
+                            title="Vrati na automatski izbor (po iskustvu)"
+                            className="rounded-lg border border-amber-300 px-2 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-100"
+                          >
+                            ↩ Automatski
+                          </button>
+                        </form>
+                      )}
+                  </p>
+                )}
+
                 {(
                   [
                     ["approved", "Odobreni"],
@@ -567,13 +633,21 @@ export default async function DashboardPage({
                           (a: {
                             id: string;
                             worked: boolean | null;
+                            user_id: string;
                             user: { full_name: string; email: string } | null;
                           }) => {
                             const showAttendance =
                               status === "approved" &&
                               shiftDetail.date <= todayStr &&
                               shiftDetail.status === "active";
-                            const backUrl = `${baseUrl}&shift=${shiftDetail.id}`;
+                            const isLead =
+                              status === "approved" &&
+                              a.user_id === detailLeadId;
+                            const canSetLead =
+                              status === "approved" &&
+                              shiftDetail.status === "active" &&
+                              a.user_id !== detailLeadId;
+                            const backUrl = detailBackUrl;
 
                             return (
                               <li
@@ -581,13 +655,48 @@ export default async function DashboardPage({
                                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-1.5 text-sm text-zinc-700"
                               >
                                 <span>
+                                  {isLead && (
+                                    <span
+                                      className="mr-1"
+                                      title="Glavni spasilac"
+                                    >
+                                      ⭐
+                                    </span>
+                                  )}
                                   {a.user?.full_name}{" "}
                                   <span className="text-zinc-400">
                                     ({a.user?.email})
                                   </span>
                                 </span>
-                                {showAttendance && (
-                                  <span className="flex gap-1">
+                                <span className="flex flex-wrap items-center gap-1">
+                                  {canSetLead && (
+                                    <form action={setShiftLead}>
+                                      <input
+                                        type="hidden"
+                                        name="shift_id"
+                                        value={shiftDetail.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="value"
+                                        value={a.user_id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="back"
+                                        value={backUrl}
+                                      />
+                                      <button
+                                        type="submit"
+                                        title="Postavi za glavnog spasioca"
+                                        className="rounded-lg border border-amber-300 px-2 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50"
+                                      >
+                                        ⭐ Glavni
+                                      </button>
+                                    </form>
+                                  )}
+                                  {showAttendance && (
+                                    <>
                                     <form action={setAttendance}>
                                       <input
                                         type="hidden"
@@ -656,8 +765,9 @@ export default async function DashboardPage({
                                         ✗ Nije došao
                                       </button>
                                     </form>
-                                  </span>
-                                )}
+                                    </>
+                                  )}
+                                </span>
                               </li>
                             );
                           }

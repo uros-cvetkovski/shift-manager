@@ -13,13 +13,17 @@ export async function createWorker(formData: FormData) {
   const fullName = String(formData.get("full_name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  const experience = Number(formData.get("experience") ?? 0);
 
   const valid =
     fullName.length >= 2 &&
     fullName.length <= 100 &&
     EMAIL_RE.test(email) &&
     password.length >= 8 &&
-    password.length <= 72;
+    password.length <= 72 &&
+    Number.isInteger(experience) &&
+    experience >= 0 &&
+    experience <= 80;
 
   if (!valid) redirect("/workers?error=invalid");
 
@@ -27,7 +31,7 @@ export async function createWorker(formData: FormData) {
   await requireManager();
 
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.createUser({
+  const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
@@ -41,8 +45,44 @@ export async function createWorker(formData: FormData) {
     redirect(`/workers?error=${exists ? "exists" : "save"}`);
   }
 
+  // Profil pravi trigger; upiši iskustvo ako je uneto.
+  if (experience > 0 && created?.user?.id) {
+    await admin
+      .from("profiles")
+      .update({ experience })
+      .eq("id", created.user.id);
+  }
+
   revalidatePath("/workers");
   redirect("/workers?created=1");
+}
+
+export async function setExperience(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const experience = Number(formData.get("experience") ?? 0);
+
+  if (
+    !UUID_RE.test(id) ||
+    !Number.isInteger(experience) ||
+    experience < 0 ||
+    experience > 80
+  ) {
+    redirect("/workers?error=invalid");
+  }
+
+  await requireManager();
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ experience })
+    .eq("id", id);
+
+  if (error) redirect("/workers?error=save");
+
+  revalidatePath("/workers");
+  revalidatePath("/dashboard");
+  redirect("/workers?saved=1");
 }
 
 export async function toggleWorkerActive(formData: FormData) {

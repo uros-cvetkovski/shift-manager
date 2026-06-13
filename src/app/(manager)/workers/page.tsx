@@ -1,11 +1,15 @@
 import { createClient } from "@/lib/supabase/server";
-import { createWorker, toggleWorkerActive } from "@/lib/workers/actions";
+import {
+  createWorker,
+  toggleWorkerActive,
+  setExperience,
+} from "@/lib/workers/actions";
 
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 const ERRORS: Record<string, string> = {
-  invalid: "Podaci nisu ispravni — ime min. 2 znaka, lozinka min. 8 znakova.",
+  invalid: "Podaci nisu ispravni — ime min. 2 znaka, lozinka min. 8 znakova, iskustvo 0–80.",
   exists: "Nalog sa tim emailom već postoji.",
   self: "Ne možete deaktivirati sopstveni nalog.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
@@ -14,9 +18,9 @@ const ERRORS: Record<string, string> = {
 export default async function WorkersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; error?: string }>;
+  searchParams: Promise<{ created?: string; saved?: string; error?: string }>;
 }) {
-  const { created, error } = await searchParams;
+  const { created, saved, error } = await searchParams;
 
   const supabase = await createClient();
   const {
@@ -25,7 +29,7 @@ export default async function WorkersPage({
 
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, email, full_name, role, is_active, created_at")
+    .select("id, email, full_name, role, experience, is_active, created_at")
     .order("created_at");
 
   const workers = profiles ?? [];
@@ -39,6 +43,11 @@ export default async function WorkersPage({
           Nalog je kreiran. ✅ Prosledite radniku email i lozinku.
         </p>
       )}
+      {saved && (
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          Sačuvano. ✅
+        </p>
+      )}
       {error && (
         <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {ERRORS[error] ?? ERRORS.save}
@@ -49,7 +58,7 @@ export default async function WorkersPage({
         <summary className="cursor-pointer font-medium text-blue-700">
           ➕ Novi radnik
         </summary>
-        <form action={createWorker} className="mt-4 grid gap-4 sm:grid-cols-3">
+        <form action={createWorker} className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-zinc-700">
               Ime i prezime
@@ -81,7 +90,20 @@ export default async function WorkersPage({
               className={inputCls}
             />
           </label>
-          <div className="sm:col-span-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-zinc-700">
+              Iskustvo (godine)
+            </span>
+            <input
+              type="number"
+              name="experience"
+              min={0}
+              max={80}
+              defaultValue={0}
+              className={inputCls}
+            />
+          </label>
+          <div className="sm:col-span-2">
             <button
               type="submit"
               className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-blue-700"
@@ -89,7 +111,8 @@ export default async function WorkersPage({
               Kreiraj nalog
             </button>
             <p className="mt-2 text-xs text-zinc-400">
-              Lozinku prosledite radniku lično — preporučite mu da je promeni.
+              Iskustvo se koristi za automatski izbor glavnog spasioca u smeni.
+              Lozinku prosledite radniku lično.
             </p>
           </div>
         </form>
@@ -120,26 +143,53 @@ export default async function WorkersPage({
               <p className="text-sm text-zinc-500">{w.email}</p>
             </div>
 
-            {w.id !== user?.id && (
-              <form action={toggleWorkerActive}>
-                <input type="hidden" name="id" value={w.id} />
-                <input
-                  type="hidden"
-                  name="activate"
-                  value={String(!w.is_active)}
-                />
-                <button
-                  type="submit"
-                  className={`rounded-lg border px-3 py-1.5 text-sm ${
-                    w.is_active
-                      ? "border-red-200 text-red-600 hover:bg-red-50"
-                      : "border-green-200 text-green-700 hover:bg-green-50"
-                  }`}
+            <div className="flex items-center gap-3">
+              {w.role === "worker" && (
+                <form
+                  action={setExperience}
+                  className="flex items-center gap-1.5"
                 >
-                  {w.is_active ? "Deaktiviraj" : "Aktiviraj"}
-                </button>
-              </form>
-            )}
+                  <input type="hidden" name="id" value={w.id} />
+                  <label className="text-sm text-zinc-500">Iskustvo</label>
+                  <input
+                    type="number"
+                    name="experience"
+                    min={0}
+                    max={80}
+                    defaultValue={w.experience}
+                    className="w-16 rounded-lg border border-zinc-300 px-2 py-1 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                  <span className="text-sm text-zinc-400">god.</span>
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-zinc-300 px-2.5 py-1 text-sm text-zinc-700 hover:bg-zinc-100"
+                  >
+                    Sačuvaj
+                  </button>
+                </form>
+              )}
+
+              {w.id !== user?.id && (
+                <form action={toggleWorkerActive}>
+                  <input type="hidden" name="id" value={w.id} />
+                  <input
+                    type="hidden"
+                    name="activate"
+                    value={String(!w.is_active)}
+                  />
+                  <button
+                    type="submit"
+                    className={`rounded-lg border px-3 py-1.5 text-sm ${
+                      w.is_active
+                        ? "border-red-200 text-red-600 hover:bg-red-50"
+                        : "border-green-200 text-green-700 hover:bg-green-50"
+                    }`}
+                  >
+                    {w.is_active ? "Deaktiviraj" : "Aktiviraj"}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         ))}
       </div>
