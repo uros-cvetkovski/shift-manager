@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { logout } from "@/lib/auth/actions";
+import ProfileMenu from "@/components/ProfileMenu";
 
 const ITEMS = [
   { href: "/my-schedule", label: "Raspored" },
@@ -11,7 +11,15 @@ const ITEMS = [
   { href: "/requests", label: "Zahtevi" },
 ];
 
-export default function WorkerNav({ name }: { name: string }) {
+export default function WorkerNav({
+  name,
+  email,
+  role,
+}: {
+  name: string;
+  email: string;
+  role: string;
+}) {
   const pathname = usePathname();
 
   return (
@@ -27,17 +35,7 @@ export default function WorkerNav({ name }: { name: string }) {
             Smene
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-zinc-500 sm:inline">{name}</span>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100"
-            >
-              Odjavi se
-            </button>
-          </form>
-        </div>
+        <ProfileMenu name={name} email={email} role={role} />
       </div>
       <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
         {ITEMS.map((item) => {

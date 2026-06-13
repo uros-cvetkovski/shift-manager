@@ -1,0 +1,40 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import ManagerNav from "@/components/ManagerNav";
+import WorkerNav from "@/components/WorkerNav";
+
+export default async function ProfileLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, email, role, is_active")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || !profile.is_active) redirect("/");
+
+  const Nav = profile.role === "manager" ? ManagerNav : WorkerNav;
+
+  return (
+    <div className="flex flex-1 flex-col bg-zinc-50">
+      <Nav
+        name={profile.full_name}
+        email={profile.email}
+        role={profile.role}
+      />
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
+        {children}
+      </main>
+    </div>
+  );
+}
