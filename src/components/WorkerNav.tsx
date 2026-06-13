@@ -24,8 +24,9 @@ export default function WorkerNav({
 
   return (
     <header className="border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+        {/* Logo + naziv aplikacije */}
+        <div className="flex shrink-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Tašmajdan" className="h-8 w-auto" />
           <span className="h-6 w-px bg-zinc-200" />
@@ -35,26 +36,32 @@ export default function WorkerNav({
             Smene
           </span>
         </div>
-        <ProfileMenu name={name} email={email} role={role} />
+
+        {/* Navigacija (skroluje na uskim ekranima) */}
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {ITEMS.map((item) => {
+            const active = pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-blue-600 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Profil */}
+        <div className="shrink-0">
+          <ProfileMenu name={name} email={email} role={role} />
+        </div>
       </div>
-      <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
-        {ITEMS.map((item) => {
-          const active = pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                active
-                  ? "bg-blue-600 text-white"
-                  : "text-zinc-600 hover:bg-zinc-100"
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
     </header>
   );
 }
