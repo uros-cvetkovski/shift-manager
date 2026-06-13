@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { POOL_LABELS, TYPE_LABELS, type Pool, type ShiftType } from "@/lib/shift-templates";
 import { shiftDuration } from "@/lib/hours";
 import { formatTime, nowTimeStr, toISODate } from "@/lib/dates";
+import { assignmentCountsHours, shiftEnded } from "@/lib/shift-status";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +14,7 @@ function csvField(value: string | number): string {
 }
 
 type Row = {
+  worked: boolean | null;
   user: { full_name: string; email: string } | null;
   shift: {
     date: string;
@@ -60,16 +62,12 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("shift_assignments")
     .select(
-      "user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
+      "worked, user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
     )
     .eq("status", "approved")
-    .or("worked.is.null,worked.eq.true")
     .eq("shift.status", "active")
     .gte("shift.date", from)
     .lte("shift.date", to)
-    .or(`date.lt.${today},and(date.eq.${today},end_time.lte.${nowTime})`, {
-      referencedTable: "shift",
-    })
     .order("shift(date)");
 
   if (worker) query = query.eq("user_id", worker);
@@ -84,6 +82,15 @@ export async function GET(request: NextRequest) {
 
   for (const r of rows) {
     if (!r.user || !r.shift) continue;
+    // Samo odrađene smene (worked=true uvek; null kad satnica istekla).
+    if (
+      !assignmentCountsHours(
+        r.worked,
+        shiftEnded(r.shift.date, r.shift.end_time, today, nowTime)
+      )
+    ) {
+      continue;
+    }
     const hours = shiftDuration(r.shift.start_time, r.shift.end_time);
     lines.push(
       [

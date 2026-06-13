@@ -8,6 +8,7 @@ import {
 } from "@/lib/shift-templates";
 import { formatTime, nowTimeStr, toISODate } from "@/lib/dates";
 import { formatHours, shiftDuration } from "@/lib/hours";
+import { assignmentCountsHours, shiftEnded } from "@/lib/shift-status";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +18,7 @@ const inputCls =
 
 type Row = {
   user_id: string;
+  worked: boolean | null;
   user: { full_name: string; email: string } | null;
   shift: {
     date: string;
@@ -57,17 +59,12 @@ export default async function ReportsPage({
   let query = supabase
     .from("shift_assignments")
     .select(
-      "user_id, user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
+      "user_id, worked, user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
     )
     .eq("status", "approved")
-    .or("worked.is.null,worked.eq.true")
     .eq("shift.status", "active")
     .gte("shift.date", from)
     .lte("shift.date", to)
-    // Samo zavrsene smene ulaze u izvestaj.
-    .or(`date.lt.${todayStr},and(date.eq.${todayStr},end_time.lte.${nowTime})`, {
-      referencedTable: "shift",
-    })
     .order("shift(date)");
 
   if (worker) query = query.eq("user_id", worker);
@@ -81,8 +78,16 @@ export default async function ReportsPage({
       .order("full_name"),
   ]);
 
+  // Samo odrađene smene: worked=true uvek, worked=null kad je satnica
+  // istekla; worked=false (nije došao) se ne računa.
   const rows = ((rowsRes.data ?? []) as unknown as Row[]).filter(
-    (r) => r.user && r.shift
+    (r) =>
+      r.user &&
+      r.shift &&
+      assignmentCountsHours(
+        r.worked,
+        shiftEnded(r.shift.date, r.shift.end_time, todayStr, nowTime)
+      )
   );
   const workers = workersRes.data ?? [];
 

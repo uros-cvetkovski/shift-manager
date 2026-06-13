@@ -9,6 +9,7 @@ import {
   type ShiftType,
 } from "@/lib/shift-templates";
 import { DAY_NAMES, formatTime, nowTimeStr, toISODate } from "@/lib/dates";
+import { allApprovedWorked, shiftEnded } from "@/lib/shift-status";
 
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -41,6 +42,7 @@ type ShiftRow = {
   status: "active" | "cancelled";
   shift_assignments: {
     status: string;
+    worked: boolean | null;
     user: { full_name: string } | null;
   }[];
 };
@@ -51,11 +53,10 @@ function deriveStatus(
   nowTime: string
 ): HistoryStatus {
   if (s.status === "cancelled") return "otkazana";
-  if (s.date < today) return "odradjena";
-  if (s.date > today) return "predstojeca";
-  // Danas: status zavisi od satnice smene.
-  if (s.end_time <= nowTime) return "odradjena";
-  if (s.start_time <= nowTime) return "utoku";
+  // Ručno overeno (svi prisutni) → odrađena bez obzira na vreme.
+  if (allApprovedWorked(s.shift_assignments)) return "odradjena";
+  if (shiftEnded(s.date, s.end_time, today, nowTime)) return "odradjena";
+  if (s.date === today && s.start_time <= nowTime) return "utoku";
   return "predstojeca";
 }
 
@@ -92,7 +93,7 @@ export default async function ShiftsHistoryPage({
   let query = supabase
     .from("shifts")
     .select(
-      "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status, user:profiles!user_id(full_name))"
+      "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status, worked, user:profiles!user_id(full_name))"
     )
     .order("date", { ascending: false })
     .order("start_time")

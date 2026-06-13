@@ -4,6 +4,7 @@ import NewShiftForm from "@/components/shifts/NewShiftForm";
 import { setAttendance } from "@/lib/attendance/actions";
 import { setShiftLead } from "@/lib/lead/actions";
 import { effectiveLeadUserId } from "@/lib/lead";
+import { allApprovedWorked, shiftEnded } from "@/lib/shift-status";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -332,11 +333,18 @@ export default async function DashboardPage({
                           const pending = s.shift_assignments.filter(
                             (a) => a.status === "pending"
                           ).length;
-                          // Odrađena = istekla satnica; u toku = upravo traje.
-                          const ended =
-                            s.date < todayStr ||
-                            (s.date === todayStr && s.end_time <= nowTime);
+                          // Odrađena = istekla satnica ILI svi ručno označeni
+                          // kao prisutni. U toku = traje i nije već overena.
+                          const worked = allApprovedWorked(s.shift_assignments);
+                          const timeEnded = shiftEnded(
+                            s.date,
+                            s.end_time,
+                            todayStr,
+                            nowTime
+                          );
+                          const ended = timeEnded || worked;
                           const inProgress =
+                            !ended &&
                             s.date === todayStr &&
                             s.start_time <= nowTime &&
                             nowTime < s.end_time;

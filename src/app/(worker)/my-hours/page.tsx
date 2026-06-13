@@ -7,6 +7,7 @@ import {
 } from "@/lib/shift-templates";
 import { formatTime, nowTimeStr, startOfWeek, toISODate } from "@/lib/dates";
 import { formatHours, shiftDuration } from "@/lib/hours";
+import { assignmentCountsHours, shiftEnded } from "@/lib/shift-status";
 
 type WorkedShift = {
   date: string;
@@ -39,22 +40,28 @@ export default async function MyHoursPage() {
   const { data } = await supabase
     .from("shift_assignments")
     .select(
-      "shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
+      "worked, shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
     )
     .eq("user_id", user!.id)
     .eq("status", "approved")
-    // "nije došao" (worked=false) se ne računa u sate
-    .or("worked.is.null,worked.eq.true")
     .eq("shift.status", "active")
-    // Samo zavrsene smene: prosli dani ili danasnje kojima je istekla satnica.
-    .or(`date.lt.${today},and(date.eq.${today},end_time.lte.${nowTime})`, {
-      referencedTable: "shift",
-    })
+    .lte("shift.date", today)
     .order("shift(date)", { ascending: false });
 
-  const worked = ((data ?? []) as unknown as { shift: WorkedShift }[]).map(
-    (r) => r.shift
-  );
+  // U sate ulazi: worked=true (uvek) ili worked=null kad je smeni
+  // istekla satnica. worked=false (nije došao) se ne računa.
+  const rows = (data ?? []) as unknown as {
+    worked: boolean | null;
+    shift: WorkedShift;
+  }[];
+  const worked = rows
+    .filter((r) =>
+      assignmentCountsHours(
+        r.worked,
+        shiftEnded(r.shift.date, r.shift.end_time, today, nowTime)
+      )
+    )
+    .map((r) => r.shift);
 
   const weekStartStr = toISODate(startOfWeek(new Date()));
   const monthStartStr = today.slice(0, 8) + "01";
@@ -76,7 +83,8 @@ export default async function MyHoursPage() {
     <div>
       <h1 className="text-xl font-semibold text-zinc-900">Moji sati</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        Računaju se odobrene smene kojima je istekla satnica.
+        Računaju se odobrene smene kojima je istekla satnica ili su ručno
+        overene kao odrađene.
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
