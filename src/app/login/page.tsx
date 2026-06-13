@@ -12,7 +12,7 @@ export default async function LoginPage({
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-sm border border-zinc-200">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="Tašmajdan" className="h-16 w-auto" />
-        <h1 className="mt-4 text-2xl font-semibold text-[#29abe2]">Smene</h1>
+        <h1 className="mt-4 text-2xl font-semibold text-blue-600">Smene</h1>
         <p className="mt-1 text-sm text-zinc-500">
           Raspored smena spasilaca — prijavite se svojim nalogom.
         </p>
