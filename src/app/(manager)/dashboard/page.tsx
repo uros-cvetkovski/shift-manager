@@ -86,6 +86,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ERRORS: Record<string, string> = {
   invalid: "Podaci nisu ispravni — proverite unos.",
   exists: "Smena tog tipa već postoji za izabrani dan — može postojati samo jedna.",
+  rule: "Ta smena ne postoji po rasporedu (npr. zatvoreni bazen vikendom nema prvu smenu).",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 

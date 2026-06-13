@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TYPES_BY_POOL, type Pool, type ShiftType } from "@/lib/shift-templates";
+import {
+  TYPES_BY_POOL,
+  templateFor,
+  type Pool,
+  type ShiftType,
+} from "@/lib/shift-templates";
 import { startOfWeek, toISODate } from "@/lib/dates";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,6 +44,14 @@ export async function createShift(formData: FormData) {
   if (!valid) {
     // Ponovo otvori modal na Početnoj sa porukom o grešci.
     redirect(`/dashboard?new=1&error=invalid`);
+  }
+
+  // Kombinacija bazen+tip+dan mora postojati po pravilima rasporeda
+  // (npr. zatvoreni bazen vikendom nema prvu smenu).
+  if (!templateFor(pool, shiftType, date)) {
+    redirect(
+      `/dashboard?week=${weekParam(date)}&pool=${pool}&error=rule`
+    );
   }
 
   const supabase = await createClient();

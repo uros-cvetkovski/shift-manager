@@ -16,13 +16,13 @@ import { toISODate } from "@/lib/dates";
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending}
-      className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+      disabled={pending || disabled}
+      className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {pending ? "Čuvam…" : "Sačuvaj smenu"}
     </button>
@@ -151,10 +151,9 @@ export default function NewShiftForm({
       </div>
 
       {noTemplate && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700 sm:col-span-2">
-          Za izabrani dan i tip smene ne postoji standardni termin (na
-          zatvorenom bazenu vikendom radi samo druga smena) — unesite vreme
-          ručno ili izaberite drugi tip.
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">
+          Ova smena ne postoji po rasporedu za izabrani dan (npr. zatvoreni
+          bazen vikendom nema prvu smenu). Izaberite drugi tip ili datum.
         </p>
       )}
 
@@ -187,7 +186,7 @@ export default function NewShiftForm({
       </label>
 
       <div className="sm:col-span-2">
-        <SubmitButton />
+        <SubmitButton disabled={noTemplate} />
       </div>
     </form>
   );
