@@ -18,9 +18,29 @@ const ERRORS: Record<string, string> = {
 export default async function WorkersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; saved?: string; error?: string }>;
+  searchParams: Promise<{
+    created?: string;
+    saved?: string;
+    error?: string;
+    q?: string;
+    status?: string;
+    role?: string;
+    sort?: string;
+  }>;
 }) {
-  const { created, saved, error } = await searchParams;
+  const sp = await searchParams;
+  const { created, saved, error } = sp;
+
+  // Filteri (primenjuju se u JS-u nad učitanim profilima).
+  const q = (sp.q ?? "").trim();
+  const qLower = q.toLowerCase();
+  const statusFilter =
+    sp.status === "active" || sp.status === "inactive" ? sp.status : "";
+  const roleFilter =
+    sp.role === "manager" || sp.role === "worker" ? sp.role : "";
+  const sort = ["name", "experience", "newest"].includes(sp.sort ?? "")
+    ? (sp.sort as "name" | "experience" | "newest")
+    : "name";
 
   const supabase = await createClient();
   const {
@@ -32,7 +52,25 @@ export default async function WorkersPage({
     .select("id, email, full_name, role, experience, is_active, created_at")
     .order("created_at");
 
-  const workers = profiles ?? [];
+  const all = profiles ?? [];
+
+  const filtered = all.filter((w) => {
+    if (qLower && !`${w.full_name} ${w.email}`.toLowerCase().includes(qLower)) {
+      return false;
+    }
+    if (statusFilter === "active" && !w.is_active) return false;
+    if (statusFilter === "inactive" && w.is_active) return false;
+    if (roleFilter && w.role !== roleFilter) return false;
+    return true;
+  });
+
+  const workers = [...filtered].sort((a, b) => {
+    if (sort === "experience") return b.experience - a.experience;
+    if (sort === "newest") return b.created_at.localeCompare(a.created_at);
+    return a.full_name.localeCompare(b.full_name, "sr");
+  });
+
+  const activeFilters = !!q || !!statusFilter || !!roleFilter;
 
   return (
     <div>
@@ -118,8 +156,73 @@ export default async function WorkersPage({
         </form>
       </details>
 
-      <div className="mt-6 flex flex-col gap-3">
-        {workers.map((w) => (
+      {/* Pretraga i filteri */}
+      <form
+        method="get"
+        className="mt-4 flex flex-wrap items-end gap-3 rounded-2xl border border-zinc-200 bg-white p-4"
+      >
+        <label className="flex flex-1 flex-col gap-1" style={{ minWidth: 200 }}>
+          <span className="text-sm font-medium text-zinc-700">Pretraga</span>
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Ime, prezime ili email…"
+            className={inputCls}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-zinc-700">Status</span>
+          <select name="status" defaultValue={statusFilter} className={inputCls}>
+            <option value="">Svi</option>
+            <option value="active">Aktivni</option>
+            <option value="inactive">Deaktivirani</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-zinc-700">Uloga</span>
+          <select name="role" defaultValue={roleFilter} className={inputCls}>
+            <option value="">Sve</option>
+            <option value="worker">Spasioci</option>
+            <option value="manager">Menadžeri</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-zinc-700">Sortiraj</span>
+          <select name="sort" defaultValue={sort} className={inputCls}>
+            <option value="name">Po imenu (A–Š)</option>
+            <option value="experience">Po iskustvu (najviše)</option>
+            <option value="newest">Najnoviji prvi</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        >
+          Primeni
+        </button>
+        {activeFilters && (
+          <a
+            href="/workers"
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100"
+          >
+            Poništi
+          </a>
+        )}
+      </form>
+
+      <p className="mt-3 text-sm text-zinc-500">
+        Prikazano {workers.length} od {all.length}
+        {activeFilters && " (filtrirano)"}.
+      </p>
+
+      {workers.length === 0 ? (
+        <p className="mt-6 text-zinc-500">
+          Nema radnika za zadate kriterijume.
+        </p>
+      ) : (
+        <div className="mt-3 flex flex-col gap-3">
+          {workers.map((w) => (
           <div
             key={w.id}
             className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 ${
@@ -191,8 +294,9 @@ export default async function WorkersPage({
               )}
             </div>
           </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
