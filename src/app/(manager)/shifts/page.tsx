@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { cancelShift } from "@/lib/shifts/actions";
+import DeleteShiftButton from "@/components/shifts/DeleteShiftButton";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -73,6 +74,7 @@ export default async function ShiftsHistoryPage({
     pool?: string;
     status?: string;
     cancelled?: string;
+    deleted?: string;
     error?: string;
   }>;
 }) {
@@ -119,6 +121,11 @@ export default async function ShiftsHistoryPage({
       {sp.cancelled && (
         <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Smena je otkazana. ✅
+        </p>
+      )}
+      {sp.deleted && (
+        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          Smena je trajno obrisana. 🗑️
         </p>
       )}
       {sp.error && (
@@ -227,18 +234,21 @@ export default async function ShiftsHistoryPage({
                         <span className="text-zinc-300">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      {canCancel && (
-                        <form action={cancelShift}>
-                          <input type="hidden" name="id" value={s.id} />
-                          <button
-                            type="submit"
-                            className="rounded-lg border border-red-200 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
-                          >
-                            Otkaži
-                          </button>
-                        </form>
-                      )}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        {canCancel && (
+                          <form action={cancelShift}>
+                            <input type="hidden" name="id" value={s.id} />
+                            <button
+                              type="submit"
+                              className="rounded-lg border border-amber-200 px-2.5 py-1 text-xs text-amber-700 hover:bg-amber-50"
+                            >
+                              Otkaži
+                            </button>
+                          </form>
+                        )}
+                        <DeleteShiftButton id={s.id} />
+                      </div>
                     </td>
                   </tr>
                 );

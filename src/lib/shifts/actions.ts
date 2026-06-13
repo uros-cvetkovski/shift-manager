@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { requireManager } from "@/lib/auth/require-manager";
 import {
   TYPES_BY_POOL,
   templateFor,
@@ -116,4 +117,21 @@ export async function cancelShift(formData: FormData) {
   revalidatePath("/dashboard");
   revalidatePath("/shifts");
   redirect(DATE_RE.test(week) ? `/shifts?week=${week}` : "/shifts?cancelled=1");
+}
+
+export async function deleteShift(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!UUID_RE.test(id)) redirect("/shifts?error=invalid");
+
+  // Trajno brisanje sme samo menadžer; prijave na smeni se brišu kaskadno.
+  await requireManager();
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("shifts").delete().eq("id", id);
+
+  if (error) redirect("/shifts?error=save");
+
+  revalidatePath("/dashboard");
+  revalidatePath("/shifts");
+  redirect("/shifts?deleted=1");
 }
