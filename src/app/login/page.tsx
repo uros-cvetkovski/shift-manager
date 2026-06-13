@@ -1,4 +1,5 @@
 import { login } from "@/lib/auth/actions";
+import { LifebuoyIcon } from "@/components/icons";
 
 export default async function LoginPage({
   searchParams,
@@ -10,7 +11,10 @@ export default async function LoginPage({
   return (
     <div className="flex flex-1 items-center justify-center bg-zinc-50 px-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-sm border border-zinc-200">
-        <h1 className="text-2xl font-semibold text-zinc-900">Smene 🏊</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold text-zinc-900">
+          <LifebuoyIcon className="h-7 w-7 text-blue-600" />
+          Smene
+        </h1>
         <p className="mt-1 text-sm text-zinc-500">
           Raspored smena spasilaca — prijavite se svojim nalogom.
         </p>

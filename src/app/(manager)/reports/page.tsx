@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import PrintButton from "@/components/PrintButton";
+import { DownloadIcon } from "@/components/icons";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -124,9 +125,10 @@ export default async function ReportsPage({
         <div className="flex gap-2">
           <a
             href={csvUrl}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+            className="flex items-center gap-2 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
           >
-            ⬇️ Preuzmi CSV
+            <DownloadIcon className="h-4 w-4" />
+            Preuzmi CSV
           </a>
           <PrintButton />
         </div>
