@@ -49,14 +49,15 @@ export function UserIcon({ className }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
       aria-hidden="true"
     >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" />
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="9.5" r="3.3" />
+      <path d="M5.5 19.2c.7-3 3.3-5 6.5-5s5.8 2 6.5 5" />
     </svg>
   );
 }
