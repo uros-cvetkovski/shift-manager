@@ -22,8 +22,8 @@ export default function WorkerNav({ name }: { name: string }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Tašmajdan" className="h-8 w-auto" />
           <span className="h-6 w-px bg-zinc-200" />
-          <span className="flex items-center gap-2 font-semibold text-zinc-900">
-            <LifebuoyIcon className="h-5 w-5 text-zinc-900" />
+          <span className="flex items-center gap-2 font-semibold text-[#29abe2]">
+            <LifebuoyIcon className="h-5 w-5" />
             Smene
           </span>
         </div>
