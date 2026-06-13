@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/lib/auth/actions";
+import { LifebuoyIcon } from "@/components/icons";
 
 const ITEMS = [
   { href: "/dashboard", label: "Početna" },
@@ -16,10 +17,19 @@ export default function ManagerNav({ name }: { name: string }) {
   const pathname = usePathname();
 
   return (
-    <header className="border-b border-zinc-200 bg-white print:hidden">
+    <header className="relative border-b border-zinc-200 bg-white print:hidden">
+      {/* Institucionalni logo — u levom ćošku (na širokim ekranima) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo.png"
+        alt="Tašmajdan"
+        className="absolute left-6 top-3.5 hidden h-10 w-auto 2xl:block"
+      />
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="Tašmajdan" className="h-9 w-auto" />
+        <span className="flex items-center gap-2 font-semibold text-zinc-900">
+          <LifebuoyIcon className="h-5 w-5 text-zinc-900" />
+          Smene
+        </span>
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-zinc-500 sm:inline">{name}</span>
           <form action={logout}>
