@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireManager } from "@/lib/auth/require-manager";
+import { notifyUser } from "@/lib/notifications/notify";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,6 +63,19 @@ export async function decideAssignment(formData: FormData) {
 
   if (error) redirect("/approvals?error=save");
 
+  const { data: a } = await supabase
+    .from("shift_assignments")
+    .select("user_id")
+    .eq("id", id)
+    .single();
+  if (a) {
+    await notifyUser(a.user_id, {
+      type: "assignment_decision",
+      title: decision === "approved" ? "Smena odobrena" : "Prijava odbijena",
+      link: "/my-schedule",
+    });
+  }
+
   revalidatePath("/approvals");
   revalidatePath("/shifts");
   redirect("/approvals?done=1");
@@ -106,6 +120,19 @@ export async function decideSwap(formData: FormData) {
 
   if (error) redirect("/approvals?error=save");
 
+  const { data: s } = await supabase
+    .from("swap_requests")
+    .select("requester_id")
+    .eq("id", id)
+    .single();
+  if (s) {
+    await notifyUser(s.requester_id, {
+      type: "swap_decision",
+      title: decision === "approved" ? "Zamena odobrena" : "Zamena odbijena",
+      link: "/requests",
+    });
+  }
+
   revalidatePath("/approvals");
   revalidatePath("/shifts");
   redirect("/approvals?done=1");
@@ -127,6 +154,22 @@ export async function decideTimeOff(formData: FormData) {
     .eq("status", "pending");
 
   if (error) redirect("/approvals?error=save");
+
+  const { data: t } = await supabase
+    .from("time_off_requests")
+    .select("user_id")
+    .eq("id", id)
+    .single();
+  if (t) {
+    await notifyUser(t.user_id, {
+      type: "timeoff_decision",
+      title:
+        decision === "approved"
+          ? "Slobodan dan odobren"
+          : "Slobodan dan odbijen",
+      link: "/requests",
+    });
+  }
 
   revalidatePath("/approvals");
   redirect("/approvals?done=1");

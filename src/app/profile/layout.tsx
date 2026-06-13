@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ManagerNav from "@/components/ManagerNav";
 import WorkerNav from "@/components/WorkerNav";
+import { getNotifications } from "@/lib/notifications/get";
 
 export default async function ProfileLayout({
   children,
@@ -24,6 +25,7 @@ export default async function ProfileLayout({
   if (!profile || !profile.is_active) redirect("/");
 
   const Nav = profile.role === "manager" ? ManagerNav : WorkerNav;
+  const { items, unread } = await getNotifications(supabase);
 
   return (
     <div className="flex flex-1 flex-col bg-zinc-50">
@@ -31,6 +33,8 @@ export default async function ProfileLayout({
         name={profile.full_name}
         email={profile.email}
         role={profile.role}
+        notifications={items}
+        unread={unread}
       />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
         {children}

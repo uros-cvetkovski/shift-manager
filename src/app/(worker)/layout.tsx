@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import WorkerNav from "@/components/WorkerNav";
+import { getNotifications } from "@/lib/notifications/get";
 
 export default async function WorkerLayout({
   children,
@@ -26,12 +27,16 @@ export default async function WorkerLayout({
   // Menadžer ima svoj deo aplikacije.
   if (profile.role === "manager") redirect("/dashboard");
 
+  const { items, unread } = await getNotifications(supabase);
+
   return (
     <div className="flex flex-1 flex-col bg-zinc-50">
       <WorkerNav
         name={profile.full_name}
         email={profile.email}
         role={profile.role}
+        notifications={items}
+        unread={unread}
       />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         {children}

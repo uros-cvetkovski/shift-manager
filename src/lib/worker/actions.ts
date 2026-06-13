@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toISODate } from "@/lib/dates";
+import { notifyManagers, notifyUser } from "@/lib/notifications/notify";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,6 +61,18 @@ export async function applyForShift(formData: FormData) {
     const duplicate = error.code === "23505"; // unique violation
     redirect(`/available-shifts?error=${duplicate ? "already" : "save"}`);
   }
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .single();
+  await notifyManagers({
+    type: "assignment",
+    title: "Nova prijava na smenu",
+    body: me?.full_name ?? undefined,
+    link: "/approvals",
+  });
 
   revalidatePath("/available-shifts");
   revalidatePath("/my-schedule");
@@ -149,6 +162,26 @@ export async function requestSwap(formData: FormData) {
 
   if (error) redirect("/my-schedule?error=save");
 
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .single();
+  const requester = me?.full_name ?? "Kolega";
+  await notifyManagers({
+    type: "swap",
+    title: "Novi zahtev za zamenu",
+    body: requester,
+    link: "/approvals",
+  });
+  // Kolega koji se predlaže za zamenu takođe dobija obaveštenje.
+  await notifyUser(targetUserId, {
+    type: "swap_target",
+    title: "Predloženi ste za zamenu",
+    body: `${requester} želi da vam prepusti smenu`,
+    link: "/my-schedule",
+  });
+
   revalidatePath("/my-schedule");
   revalidatePath("/requests");
   redirect("/my-schedule?swap=1");
@@ -181,6 +214,18 @@ export async function requestTimeOff(formData: FormData) {
   });
 
   if (error) redirect("/requests?error=save");
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .single();
+  await notifyManagers({
+    type: "time_off",
+    title: "Novi zahtev za slobodan dan",
+    body: me?.full_name ?? undefined,
+    link: "/approvals",
+  });
 
   revalidatePath("/requests");
   redirect("/requests?sent=1");

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ProfileMenu from "@/components/ProfileMenu";
+import NotificationsBell from "@/components/NotificationsBell";
+import type { NotificationRow } from "@/lib/notifications/get";
 
 const ITEMS = [
   { href: "/dashboard", label: "Početna" },
@@ -16,10 +18,14 @@ export default function ManagerNav({
   name,
   email,
   role,
+  notifications,
+  unread,
 }: {
   name: string;
   email: string;
   role: string;
+  notifications: NotificationRow[];
+  unread: number;
 }) {
   const pathname = usePathname();
 
@@ -58,8 +64,9 @@ export default function ManagerNav({
           })}
         </nav>
 
-        {/* Profil */}
-        <div className="shrink-0">
+        {/* Obaveštenja + profil */}
+        <div className="flex shrink-0 items-center gap-1">
+          <NotificationsBell items={notifications} unread={unread} />
           <ProfileMenu name={name} email={email} role={role} />
         </div>
       </div>
