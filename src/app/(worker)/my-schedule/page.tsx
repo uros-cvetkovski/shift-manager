@@ -29,6 +29,7 @@ const ERRORS: Record<string, string> = {
   unavailable: "Smena više nije dostupna.",
   full: "Smena je u međuvremenu popunjena.",
   already: "Već ste prijavljeni na ovu smenu.",
+  reason: "Unesite razlog odustajanja od smene.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 
@@ -665,16 +666,37 @@ export default async function MySchedulePage({
                         </details>
                       )}
                       {isFuture && (
-                        <form action={cancelApprovedShift}>
-                          <input type="hidden" name="id" value={mine.id} />
-                          <input type="hidden" name="back" value={backUrl} />
-                          <button
-                            type="submit"
-                            className="w-full rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-700 hover:bg-red-50"
-                          >
+                        <details>
+                          <summary className="cursor-pointer rounded-lg border border-red-300 px-4 py-2.5 text-center font-medium text-red-700 hover:bg-red-50">
                             Otkaži smenu
-                          </button>
-                        </form>
+                          </summary>
+                          <form
+                            action={cancelApprovedShift}
+                            className="mt-2 flex flex-col gap-2"
+                          >
+                            <input type="hidden" name="id" value={mine.id} />
+                            <input
+                              type="hidden"
+                              name="back"
+                              value={backUrl}
+                            />
+                            <textarea
+                              name="reason"
+                              required
+                              minLength={3}
+                              maxLength={300}
+                              rows={2}
+                              placeholder="Razlog odustajanja (obavezno)…"
+                              className={inputCls}
+                            />
+                            <button
+                              type="submit"
+                              className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700"
+                            >
+                              Potvrdi otkazivanje
+                            </button>
+                          </form>
+                        </details>
                       )}
                     </div>
                   ) : full ? (

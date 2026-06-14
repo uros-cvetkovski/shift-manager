@@ -86,28 +86,18 @@ export async function decideSwap(formData: FormData) {
   const managerId = await requireManager();
   const supabase = await createClient();
 
-  if (decision === "approved") {
-    const { data: swap } = await supabase
-      .from("swap_requests")
-      .select("assignment_id, target_user_id")
-      .eq("id", id)
-      .eq("status", "pending")
-      .single();
+  const { data: swap } = await supabase
+    .from("swap_requests")
+    .select("assignment_id, target_user_id, requester_id, status, target_status")
+    .eq("id", id)
+    .eq("status", "pending")
+    .single();
 
-    if (!swap || !swap.target_user_id) {
-      redirect("/approvals?error=invalid");
-    }
-
-    // Smena prelazi na kolegu; unique(shift_id, user_id) sprečava
-    // da kolega već ima prijavu na istoj smeni.
-    const { error: reassignError } = await supabase
-      .from("shift_assignments")
-      .update({ user_id: swap.target_user_id })
-      .eq("id", swap.assignment_id);
-
-    if (reassignError) redirect("/approvals?error=conflict");
+  if (!swap || !swap.target_user_id) {
+    redirect("/approvals?error=invalid");
   }
 
+  // Zabeleži odluku menadžera.
   const { error } = await supabase
     .from("swap_requests")
     .update({
@@ -120,15 +110,37 @@ export async function decideSwap(formData: FormData) {
 
   if (error) redirect("/approvals?error=save");
 
-  const { data: s } = await supabase
-    .from("swap_requests")
-    .select("requester_id")
-    .eq("id", id)
-    .single();
-  if (s) {
-    await notifyUser(s.requester_id, {
+  if (decision === "rejected") {
+    await notifyUser(swap.requester_id, {
       type: "swap_decision",
-      title: decision === "approved" ? "Zamena odobrena" : "Zamena odbijena",
+      title: "Zamena odbijena",
+      body: "Menadžer je odbio zamenu",
+      link: "/requests",
+    });
+    revalidatePath("/approvals");
+    redirect("/approvals?done=1");
+  }
+
+  // Odobreno od menadžera. Izvrši zamenu samo ako je i kolega prihvatio.
+  if (swap.target_status === "accepted") {
+    const { error: reassignError } = await supabase
+      .from("shift_assignments")
+      .update({ user_id: swap.target_user_id })
+      .eq("id", swap.assignment_id);
+    if (reassignError) redirect("/approvals?error=conflict");
+
+    await notifyUser(swap.requester_id, {
+      type: "swap_decision",
+      title: "Zamena odobrena",
+      body: "Kolega i menadžer su odobrili",
+      link: "/requests",
+    });
+  } else {
+    // Čeka se još kolega.
+    await notifyUser(swap.requester_id, {
+      type: "swap_progress",
+      title: "Menadžer odobrio zamenu",
+      body: "Čeka se još potvrda kolege",
       link: "/requests",
     });
   }

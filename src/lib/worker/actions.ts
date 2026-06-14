@@ -195,13 +195,17 @@ export async function requestSwap(formData: FormData) {
     redirect(`${back}${sep}error=invalid`);
   }
 
-  const { error } = await supabase.from("swap_requests").insert({
-    assignment_id: assignmentId,
-    requester_id: userId,
-    target_user_id: targetUserId,
-    message: message || null,
-    status: "pending",
-  });
+  const { data: inserted, error } = await supabase
+    .from("swap_requests")
+    .insert({
+      assignment_id: assignmentId,
+      requester_id: userId,
+      target_user_id: targetUserId,
+      message: message || null,
+      status: "pending",
+    })
+    .select("id")
+    .single();
 
   if (error) redirect(`${back}${sep}error=save`);
 
@@ -214,15 +218,15 @@ export async function requestSwap(formData: FormData) {
   await notifyManagers({
     type: "swap",
     title: "Novi zahtev za zamenu",
-    body: requester,
+    body: `${requester} (čeka i kolegu i menadžera)`,
     link: "/approvals",
   });
-  // Kolega koji se predlaže za zamenu takođe dobija obaveštenje.
+  // Kolega koji preuzima dobija obaveštenje sa formom za odluku.
   await notifyUser(targetUserId, {
     type: "swap_target",
     title: "Predloženi ste za zamenu",
     body: `${requester} želi da vam prepusti smenu`,
-    link: "/my-schedule",
+    link: `/requests?swap=${inserted!.id}`,
   });
 
   revalidatePath("/my-schedule");
@@ -230,13 +234,104 @@ export async function requestSwap(formData: FormData) {
   redirect(`${back}${sep}swap=1`);
 }
 
+/** Kolega koji preuzima prihvata ili odbija zamenu. */
+export async function respondToSwap(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!UUID_RE.test(id) || !["accept", "decline"].includes(decision)) {
+    redirect("/requests?error=invalid");
+  }
+
+  const userId = await requireActiveWorker();
+  const supabase = await createClient();
+
+  const { data: swap } = await supabase
+    .from("swap_requests")
+    .select("requester_id, target_user_id, assignment_id, status, target_status")
+    .eq("id", id)
+    .single();
+
+  if (
+    !swap ||
+    swap.target_user_id !== userId ||
+    swap.status === "rejected" ||
+    swap.target_status !== "pending"
+  ) {
+    redirect("/requests?error=invalid");
+  }
+
+  const admin = createAdminClient();
+
+  if (decision === "decline") {
+    // Kolega odbija → zamena propada.
+    await admin
+      .from("swap_requests")
+      .update({ target_status: "declined", status: "rejected" })
+      .eq("id", id);
+    await notifyUser(swap.requester_id, {
+      type: "swap_decision",
+      title: "Zamena odbijena",
+      body: "Kolega je odbio zamenu",
+      link: "/requests",
+    });
+    revalidatePath("/requests");
+    redirect("/requests?responded=1");
+  }
+
+  // Kolega prihvata.
+  await admin
+    .from("swap_requests")
+    .update({ target_status: "accepted" })
+    .eq("id", id);
+
+  if (swap.status === "approved") {
+    // Menadžer je već odobrio → izvrši zamenu.
+    const { error: reassignError } = await admin
+      .from("shift_assignments")
+      .update({ user_id: swap.target_user_id })
+      .eq("id", swap.assignment_id);
+    if (!reassignError) {
+      await notifyUser(swap.requester_id, {
+        type: "swap_decision",
+        title: "Zamena odobrena",
+        body: "Kolega i menadžer su odobrili",
+        link: "/requests",
+      });
+    }
+  } else {
+    // Čeka se još menadžer.
+    await notifyUser(swap.requester_id, {
+      type: "swap_progress",
+      title: "Kolega prihvatio zamenu",
+      body: "Čeka se još odobrenje menadžera",
+      link: "/requests",
+    });
+    await notifyManagers({
+      type: "swap",
+      title: "Kolega prihvatio zamenu",
+      body: "Potrebno je vaše odobrenje",
+      link: "/approvals",
+    });
+  }
+
+  revalidatePath("/requests");
+  revalidatePath("/my-schedule");
+  revalidatePath("/approvals");
+  redirect("/requests?responded=1");
+}
+
 export async function cancelApprovedShift(formData: FormData) {
   const id = String(formData.get("id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
   const rawBack = String(formData.get("back") ?? "/my-schedule");
   const back = rawBack.startsWith("/my-schedule") ? rawBack : "/my-schedule";
   const sep = back.includes("?") ? "&" : "?";
 
   if (!UUID_RE.test(id)) redirect(`${back}${sep}error=invalid`);
+  // Razlog odustajanja je obavezan.
+  if (reason.length < 3 || reason.length > 300) {
+    redirect(`${back}${sep}error=reason`);
+  }
 
   const userId = await requireActiveWorker();
   const supabase = await createClient();
@@ -283,7 +378,7 @@ export async function cancelApprovedShift(formData: FormData) {
   await notifyManagers({
     type: "assignment_cancelled",
     title: "Spasilac je otkazao smenu",
-    body: me?.full_name ?? undefined,
+    body: `${me?.full_name ?? "Spasilac"} — razlog: ${reason}`,
     link: "/approvals",
   });
 
