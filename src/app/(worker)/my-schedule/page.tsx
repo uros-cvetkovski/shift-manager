@@ -146,7 +146,7 @@ export default async function MySchedulePage({
     const { data } = await supabase
       .from("shifts")
       .select(
-        "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status, user_id, user:profiles!user_id(full_name))"
+        "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(id, status, user_id, user:profiles!user_id(full_name))"
       )
       .eq("id", shiftId)
       .single();
@@ -512,7 +512,7 @@ export default async function MySchedulePage({
           const approved = approvedItems.length;
           const full = approved >= detail.max_workers;
           const mine = (detail.shift_assignments ?? []).find(
-            (a: { status: string; user_id: string }) =>
+            (a: { id: string; status: string; user_id: string }) =>
               a.user_id === myId &&
               (a.status === "approved" || a.status === "pending")
           );
@@ -594,11 +594,25 @@ export default async function MySchedulePage({
                       </button>
                     </form>
                   ) : mine ? (
-                    <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
-                      {mine.status === "approved"
-                        ? "Vi radite na ovoj smeni."
-                        : "Vaša prijava čeka odobrenje."}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
+                        {mine.status === "approved"
+                          ? "Vi radite na ovoj smeni."
+                          : "Vaša prijava čeka odobrenje."}
+                      </p>
+                      {mine.status === "pending" && (
+                        <form action={withdrawApplication}>
+                          <input type="hidden" name="id" value={mine.id} />
+                          <input type="hidden" name="back" value={backUrl} />
+                          <button
+                            type="submit"
+                            className="w-full rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-700 hover:bg-red-50"
+                          >
+                            Otkaži prijavu
+                          </button>
+                        </form>
+                      )}
+                    </div>
                   ) : full ? (
                     <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
                       Smena je popunjena.

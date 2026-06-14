@@ -89,7 +89,11 @@ export async function applyForShift(formData: FormData) {
 
 export async function withdrawApplication(formData: FormData) {
   const id = String(formData.get("id") ?? "");
-  if (!UUID_RE.test(id)) redirect("/my-schedule?error=invalid");
+  const rawBack = String(formData.get("back") ?? "/my-schedule");
+  const back = rawBack.startsWith("/my-schedule") ? rawBack : "/my-schedule";
+  const sep = back.includes("?") ? "&" : "?";
+
+  if (!UUID_RE.test(id)) redirect(`${back}${sep}error=invalid`);
 
   const userId = await requireActiveWorker();
   const supabase = await createClient();
@@ -102,11 +106,11 @@ export async function withdrawApplication(formData: FormData) {
     .eq("user_id", userId)
     .eq("status", "pending");
 
-  if (error) redirect("/my-schedule?error=save");
+  if (error) redirect(`${back}${sep}error=save`);
 
   revalidatePath("/my-schedule");
   revalidatePath("/available-shifts");
-  redirect("/my-schedule?withdrawn=1");
+  redirect(`${back}${sep}withdrawn=1`);
 }
 
 export async function requestSwap(formData: FormData) {
