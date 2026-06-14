@@ -36,11 +36,8 @@ export default function WorkerNav({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Tašmajdan" className="h-8 w-auto" />
           <span className="h-6 w-px bg-zinc-200" />
-          <span className="flex items-center gap-2 font-semibold text-zinc-900">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" className="h-6 w-6" />
-            Smene
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="Smene" className="h-7 w-7" />
         </div>
 
         {/* Navigacija (skroluje na uskim ekranima) */}
