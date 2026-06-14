@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { POOL_LABELS, TYPE_LABELS, type Pool, type ShiftType } from "@/lib/shift-templates";
 import { shiftDuration } from "@/lib/hours";
-import { formatTime, nowTimeStr, toISODate } from "@/lib/dates";
+import { addDays, nowTimeStr, toISODate } from "@/lib/dates";
 import { assignmentCountsHours, shiftEnded } from "@/lib/shift-status";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,16 +12,22 @@ function csvField(value: string | number): string {
   return `"${String(value).replace(/"/g, '""')}"`;
 }
 
-type Row = {
+/** "2026-05-01" -> "01.05." */
+function ddmm(dateStr: string): string {
+  const [, m, d] = dateStr.split("-");
+  return `${d}.${m}.`;
+}
+
+/** Broj koji ne sili decimalu ako je ceo: 4 -> "4", 2.5 -> "2.5" */
+function hoursStr(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+type AggRow = {
   worked: boolean | null;
-  user: { full_name: string; email: string } | null;
-  shift: {
-    date: string;
-    pool: Pool;
-    shift_type: ShiftType;
-    start_time: string;
-    end_time: string;
-  } | null;
+  user_id: string;
+  user: { full_name: string } | null;
+  shift: { date: string; start_time: string; end_time: string } | null;
 };
 
 export async function GET(request: NextRequest) {
@@ -59,30 +64,47 @@ export async function GET(request: NextRequest) {
   const today = toISODate(new Date());
   const nowTime = nowTimeStr();
 
-  let query = supabase
+  // Kolone = svi dani u periodu (DD.MM.)
+  const dates: string[] = [];
+  let cursor = new Date(`${from}T00:00:00`);
+  const end = new Date(`${to}T00:00:00`);
+  while (cursor <= end) {
+    dates.push(toISODate(cursor));
+    cursor = addDays(cursor, 1);
+  }
+
+  // Spasioci (redovi) — svi radnici, ili samo izabrani.
+  let workersQuery = supabase
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "worker")
+    .order("full_name");
+  if (worker) workersQuery = workersQuery.eq("id", worker);
+
+  // Odrađeni sati u periodu.
+  let dataQuery = supabase
     .from("shift_assignments")
     .select(
-      "worked, user:profiles!user_id(full_name, email), shift:shifts!inner(date, pool, shift_type, start_time, end_time)"
+      "worked, user_id, user:profiles!user_id(full_name), shift:shifts!inner(date, start_time, end_time)"
     )
     .eq("status", "approved")
     .eq("shift.status", "active")
     .gte("shift.date", from)
-    .lte("shift.date", to)
-    .order("shift(date)");
+    .lte("shift.date", to);
+  if (worker) dataQuery = dataQuery.eq("user_id", worker);
 
-  if (worker) query = query.eq("user_id", worker);
+  const [workersRes, dataRes] = await Promise.all([workersQuery, dataQuery]);
+  if (dataRes.error || workersRes.error) {
+    return new NextResponse("Server error", { status: 500 });
+  }
 
-  const { data, error } = await query;
-  if (error) return new NextResponse("Server error", { status: 500 });
+  const workers = workersRes.data ?? [];
+  const rows = (dataRes.data ?? []) as unknown as AggRow[];
 
-  const rows = (data ?? []) as unknown as Row[];
-
-  const header = ["Radnik", "Email", "Datum", "Bazen", "Smena", "Od", "Do", "Sati"];
-  const lines = [header.map(csvField).join(",")];
-
+  // agg[user_id][date] = suma sati tog dana
+  const agg = new Map<string, Map<string, number>>();
   for (const r of rows) {
-    if (!r.user || !r.shift) continue;
-    // Samo odrađene smene (worked=true uvek; null kad satnica istekla).
+    if (!r.shift) continue;
     if (
       !assignmentCountsHours(
         r.worked,
@@ -92,16 +114,28 @@ export async function GET(request: NextRequest) {
       continue;
     }
     const hours = shiftDuration(r.shift.start_time, r.shift.end_time);
+    const byDate = agg.get(r.user_id) ?? new Map<string, number>();
+    byDate.set(r.shift.date, (byDate.get(r.shift.date) ?? 0) + hours);
+    agg.set(r.user_id, byDate);
+  }
+
+  // Zaglavlje: PREZIME i IME | 01.05. | 02.05. | … | Ukupno:
+  const header = ["PREZIME i IME", ...dates.map(ddmm), "Ukupno:"];
+  const lines = [header.map(csvField).join(",")];
+
+  for (const w of workers) {
+    const byDate = agg.get(w.id);
+    let total = 0;
+    const cells = dates.map((d) => {
+      const h = byDate?.get(d) ?? 0;
+      total += h;
+      return h > 0 ? hoursStr(h) : "";
+    });
     lines.push(
       [
-        csvField(r.user.full_name),
-        csvField(r.user.email),
-        csvField(r.shift.date),
-        csvField(POOL_LABELS[r.shift.pool]),
-        csvField(TYPE_LABELS[r.shift.shift_type]),
-        csvField(formatTime(r.shift.start_time)),
-        csvField(formatTime(r.shift.end_time)),
-        csvField(hours.toFixed(2)),
+        csvField(w.full_name),
+        ...cells.map(csvField),
+        csvField(hoursStr(total)),
       ].join(",")
     );
   }
