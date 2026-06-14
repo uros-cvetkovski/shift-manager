@@ -61,14 +61,41 @@ export async function applyForShift(formData: FormData) {
     redirect(`${back}${sep}error=full`);
   }
 
-  // RLS dozvoljava insert samo za sebe i samo kao 'pending'.
-  const { error } = await supabase
+  // Da li već postoji red za ovu smenu i radnika (unique shift_id+user_id)?
+  const { data: existing } = await supabase
     .from("shift_assignments")
-    .insert({ shift_id: shiftId, user_id: userId });
+    .select("id, status")
+    .eq("shift_id", shiftId)
+    .eq("user_id", userId)
+    .maybeSingle();
 
-  if (error) {
-    const duplicate = error.code === "23505"; // unique violation
-    redirect(`${back}${sep}error=${duplicate ? "already" : "save"}`);
+  if (existing) {
+    if (existing.status === "pending" || existing.status === "approved") {
+      redirect(`${back}${sep}error=already`);
+    }
+    // Stara odbijena/otkazana prijava — reaktiviraj je u 'pending'.
+    // (RLS dozvoljava update samo menadžeru, pa ide admin klijent;
+    //  server je već proverio da je to ovaj radnik i da je smena slobodna.)
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("shift_assignments")
+      .update({
+        status: "pending",
+        decided_by: null,
+        decided_at: null,
+        worked: null,
+      })
+      .eq("id", existing.id);
+    if (error) redirect(`${back}${sep}error=save`);
+  } else {
+    // RLS dozvoljava insert samo za sebe i samo kao 'pending'.
+    const { error } = await supabase
+      .from("shift_assignments")
+      .insert({ shift_id: shiftId, user_id: userId });
+    if (error) {
+      const duplicate = error.code === "23505";
+      redirect(`${back}${sep}error=${duplicate ? "already" : "save"}`);
+    }
   }
 
   const { data: me } = await supabase
