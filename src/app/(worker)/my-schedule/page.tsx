@@ -1,30 +1,50 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { withdrawApplication, requestSwap } from "@/lib/worker/actions";
+import {
+  applyForShift,
+  withdrawApplication,
+  requestSwap,
+} from "@/lib/worker/actions";
 import {
   POOL_LABELS,
   TYPE_LABELS,
+  TYPES_BY_POOL,
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
 import {
   DAY_NAMES,
+  SHORT_DAY_NAMES,
   addDays,
   formatShort,
   formatTime,
   startOfWeek,
   toISODate,
 } from "@/lib/dates";
+import { MONTHS, TYPE_STYLES, weekLabel } from "@/lib/calendar-ui";
 
 const ERRORS: Record<string, string> = {
   invalid: "Zahtev nije ispravan.",
+  unavailable: "Smena više nije dostupna.",
+  full: "Smena je u međuvremenu popunjena.",
+  already: "Već ste prijavljeni na ovu smenu.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-type AssignmentRow = {
+type CalShift = {
+  id: string;
+  shift_type: ShiftType;
+  date: string;
+  start_time: string;
+  end_time: string;
+  max_workers: number;
+  shift_assignments: { status: string; user_id: string }[];
+};
+
+type MyAssignment = {
   id: string;
   status: "pending" | "approved";
   shift: {
@@ -43,36 +63,54 @@ export default async function MySchedulePage({
 }: {
   searchParams: Promise<{
     week?: string;
+    pool?: string;
+    applied?: string;
     withdrawn?: string;
     swap?: string;
     error?: string;
   }>;
 }) {
-  const { week, withdrawn, swap, error } = await searchParams;
+  const sp = await searchParams;
+  const pool: Pool = sp.pool === "otvoreni" ? "otvoreni" : "zatvoreni";
 
   const weekStart = startOfWeek(
-    week && /^\d{4}-\d{2}-\d{2}$/.test(week)
-      ? new Date(`${week}T00:00:00`)
+    sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week)
+      ? new Date(`${sp.week}T00:00:00`)
       : new Date()
   );
+  const weekEnd = addDays(weekStart, 6);
   const weekStartStr = toISODate(weekStart);
-  const weekEndStr = toISODate(addDays(weekStart, 6));
+  const weekEndStr = toISODate(weekEnd);
   const prevWeek = toISODate(addDays(weekStart, -7));
   const nextWeek = toISODate(addDays(weekStart, 7));
   const todayStr = toISODate(new Date());
+  const backUrl = `/my-schedule?week=${weekStartStr}&pool=${pool}`;
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const myId = user!.id;
 
-  const [assignmentsRes, colleaguesRes] = await Promise.all([
+  const [calRes, myRes, colleaguesRes] = await Promise.all([
+    // Sve aktivne smene izabranog bazena za nedelju (za kalendar).
+    supabase
+      .from("shifts")
+      .select(
+        "id, shift_type, date, start_time, end_time, max_workers, shift_assignments(status, user_id)"
+      )
+      .eq("pool", pool)
+      .eq("status", "active")
+      .gte("date", weekStartStr)
+      .lte("date", weekEndStr)
+      .order("start_time"),
+    // Moje smene za nedelju (za listu sa povlačenjem/zamenom).
     supabase
       .from("shift_assignments")
       .select(
         "id, status, shift:shifts!inner(id, pool, shift_type, date, start_time, end_time, status)"
       )
-      .eq("user_id", user!.id)
+      .eq("user_id", myId)
       .in("status", ["pending", "approved"])
       .gte("shift.date", weekStartStr)
       .lte("shift.date", weekEndStr),
@@ -81,197 +119,404 @@ export default async function MySchedulePage({
       .select("id, full_name")
       .eq("role", "worker")
       .eq("is_active", true)
-      .neq("id", user!.id)
+      .neq("id", myId)
       .order("full_name"),
   ]);
 
-  const assignments = (assignmentsRes.data ?? []) as unknown as AssignmentRow[];
-  const colleagues = colleaguesRes.data ?? [];
+  const calShifts = (calRes.data ?? []) as unknown as CalShift[];
+  const byCell = new Map<string, CalShift[]>();
+  for (const s of calShifts) {
+    const key = `${s.date}|${s.shift_type}`;
+    const list = byCell.get(key) ?? [];
+    list.push(s);
+    byCell.set(key, list);
+  }
 
-  const byDate = new Map<string, AssignmentRow[]>();
-  for (const a of assignments) {
+  const myAssignments = (myRes.data ?? []) as unknown as MyAssignment[];
+  const colleagues = colleaguesRes.data ?? [];
+  const byDate = new Map<string, MyAssignment[]>();
+  for (const a of myAssignments) {
     const list = byDate.get(a.shift.date) ?? [];
     list.push(a);
     byDate.set(a.shift.date, list);
   }
 
+  const types = TYPES_BY_POOL[pool];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const navBtn =
+    "flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-zinc-600 hover:bg-zinc-100";
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-zinc-900">Moj raspored</h1>
-        <div className="flex items-center gap-2 text-sm">
-          <Link
-            href={`/my-schedule?week=${prevWeek}`}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
-          >
-            ◀ Prethodna
-          </Link>
-          <Link
-            href="/my-schedule"
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
-          >
-            Danas
-          </Link>
-          <Link
-            href={`/my-schedule?week=${nextWeek}`}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
-          >
-            Sledeća ▶
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      {/* ===== Kalendar ===== */}
+      <div className="rounded-2xl border border-zinc-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <h1 className="text-lg font-semibold text-zinc-900">Raspored</h1>
+            <div className="flex items-center gap-3">
+              {types.map((t) => (
+                <span
+                  key={t}
+                  className="flex items-center gap-1.5 text-sm text-zinc-500"
+                >
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full ${TYPE_STYLES[t].dot}`}
+                  />
+                  {TYPE_LABELS[t].replace(" smena", "")}
+                </span>
+              ))}
+            </div>
+          </div>
 
-      {withdrawn && (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-          Prijava je povučena. ✅
-        </p>
-      )}
-      {swap && (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-          Zahtev za zamenu je poslat menadžeru. ✅
-        </p>
-      )}
-      {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {ERRORS[error] ?? ERRORS.save}
-        </p>
-      )}
-
-      <div className="mt-6 flex flex-col gap-6">
-        {Array.from({ length: 7 }, (_, i) => {
-          const day = addDays(weekStart, i);
-          const dayStr = toISODate(day);
-          const dayItems = byDate.get(dayStr) ?? [];
-          const isToday = dayStr === todayStr;
-
-          return (
-            <section key={dayStr}>
-              <h2
-                className={`text-sm font-semibold uppercase tracking-wide ${
-                  isToday ? "text-blue-700" : "text-zinc-500"
-                }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex overflow-hidden rounded-lg border border-zinc-300">
+              {(Object.keys(POOL_LABELS) as Pool[]).map((p) => (
+                <Link
+                  key={p}
+                  href={`/my-schedule?week=${weekStartStr}&pool=${p}`}
+                  className={`px-3 py-1.5 text-sm font-medium ${
+                    p === pool
+                      ? "bg-blue-600 text-white"
+                      : "bg-white text-zinc-600 hover:bg-zinc-100"
+                  }`}
+                >
+                  {POOL_LABELS[p]}
+                </Link>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/my-schedule?week=${prevWeek}&pool=${pool}`}
+                className={navBtn}
               >
-                {DAY_NAMES[i]} {formatShort(day)}
-                {isToday && " — danas"}
-              </h2>
+                ‹
+              </Link>
+              <Link
+                href={`/my-schedule?pool=${pool}`}
+                className="text-sm font-medium text-zinc-700 hover:text-blue-700"
+              >
+                {weekLabel(weekStart, weekEnd)}
+              </Link>
+              <Link
+                href={`/my-schedule?week=${nextWeek}&pool=${pool}`}
+                className={navBtn}
+              >
+                ›
+              </Link>
+            </div>
+          </div>
+        </div>
 
-              {dayItems.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-400">Nemate smenu.</p>
-              ) : (
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  {dayItems.map((a) => {
-                    const cancelled = a.shift.status === "cancelled";
-                    const future = a.shift.date >= todayStr;
+        {sp.applied && (
+          <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            Prijava je poslata — čeka odobrenje menadžera. ✅
+          </p>
+        )}
+        {sp.error && (
+          <p className="mx-5 mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {ERRORS[sp.error] ?? ERRORS.save}
+          </p>
+        )}
 
-                    return (
-                      <div
-                        key={a.id}
-                        className={`rounded-2xl border border-zinc-200 bg-white p-4 ${
-                          cancelled ? "opacity-50" : ""
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-zinc-200">
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Smena
+                </th>
+                {days.map((day, i) => {
+                  const dayStr = toISODate(day);
+                  const isToday = dayStr === todayStr;
+                  return (
+                    <th key={dayStr} className="px-2 py-3 text-center">
+                      <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                        {SHORT_DAY_NAMES[i]}
+                      </span>
+                      <span
+                        className={`mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${
+                          isToday ? "bg-blue-600 text-white" : "text-zinc-700"
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span
-                              className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
-                                a.shift.pool === "zatvoreni"
-                                  ? "bg-indigo-100 text-indigo-700"
-                                  : "bg-cyan-100 text-cyan-700"
-                              }`}
-                            >
-                              {POOL_LABELS[a.shift.pool]}
-                            </span>
-                            <h3 className="mt-2 font-semibold text-zinc-900">
-                              {TYPE_LABELS[a.shift.shift_type]}{" "}
-                              {cancelled && (
-                                <span className="text-sm font-normal text-red-500">
-                                  (otkazana)
-                                </span>
-                              )}
-                            </h3>
-                            <p className="text-sm text-zinc-600">
-                              {formatTime(a.shift.start_time)}–
-                              {formatTime(a.shift.end_time)}
-                            </p>
+                        {day.getDate()}
+                      </span>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {types.map((type) => (
+                <tr key={type} className="border-b border-zinc-100">
+                  <td className="px-5 py-3">
+                    <span className="flex items-center gap-2 font-medium text-zinc-900">
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${TYPE_STYLES[type].dot}`}
+                      />
+                      {TYPE_LABELS[type].replace(" smena", "")}
+                    </span>
+                  </td>
+                  {days.map((day) => {
+                    const dayStr = toISODate(day);
+                    const cell = byCell.get(`${dayStr}|${type}`) ?? [];
+                    const isPast = dayStr < todayStr;
+
+                    return (
+                      <td key={dayStr} className="px-2 py-3 align-middle">
+                        {cell.length === 0 ? (
+                          <div className="rounded-xl bg-zinc-50 px-2 py-3 text-center text-zinc-300">
+                            —
                           </div>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                              a.status === "approved"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-amber-100 text-amber-700"
-                            }`}
-                          >
-                            {a.status === "approved"
-                              ? "Odobreno"
-                              : "Na čekanju"}
-                          </span>
-                        </div>
+                        ) : (
+                          <div className="flex flex-col gap-1.5">
+                            {cell.map((s) => {
+                              const approved = s.shift_assignments.filter(
+                                (a) => a.status === "approved"
+                              ).length;
+                              const mine = s.shift_assignments.find(
+                                (a) =>
+                                  a.user_id === myId &&
+                                  (a.status === "approved" ||
+                                    a.status === "pending")
+                              );
+                              const full = approved >= s.max_workers;
+                              const time = `${formatTime(
+                                s.start_time
+                              )}–${formatTime(s.end_time)}`;
 
-                        {a.status === "pending" && !cancelled && (
-                          <form action={withdrawApplication} className="mt-3">
-                            <input type="hidden" name="id" value={a.id} />
-                            <button
-                              type="submit"
-                              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
-                            >
-                              Povuci prijavu
-                            </button>
-                          </form>
+                              if (mine) {
+                                const ok = mine.status === "approved";
+                                return (
+                                  <div
+                                    key={s.id}
+                                    className={`rounded-xl border px-2 py-2 text-center text-xs ${
+                                      ok
+                                        ? "border-green-300 bg-green-50 text-green-700"
+                                        : "border-amber-300 bg-amber-50 text-amber-700"
+                                    }`}
+                                  >
+                                    <span className="block font-semibold">
+                                      {time}
+                                    </span>
+                                    <span className="block">
+                                      {ok ? "Vi radite" : "Na čekanju"}
+                                    </span>
+                                  </div>
+                                );
+                              }
+
+                              if (full || isPast) {
+                                return (
+                                  <div
+                                    key={s.id}
+                                    className="rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-2 text-center text-xs text-zinc-400"
+                                  >
+                                    <span className="block font-semibold">
+                                      {time}
+                                    </span>
+                                    <span className="block">
+                                      {full ? "Popunjeno" : "Isteklo"}
+                                    </span>
+                                  </div>
+                                );
+                              }
+
+                              // Slobodan termin — prijava jednim klikom.
+                              return (
+                                <form key={s.id} action={applyForShift}>
+                                  <input
+                                    type="hidden"
+                                    name="shift_id"
+                                    value={s.id}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="back"
+                                    value={backUrl}
+                                  />
+                                  <button
+                                    type="submit"
+                                    title="Prijavi se na ovu smenu"
+                                    className={`w-full rounded-xl border px-2 py-2 text-center text-xs transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
+                                  >
+                                    <span className="block font-semibold">
+                                      {time}
+                                    </span>
+                                    <span className="block">
+                                      Prijavi se ({approved}/{s.max_workers})
+                                    </span>
+                                  </button>
+                                </form>
+                              );
+                            })}
+                          </div>
                         )}
-
-                        {a.status === "approved" &&
-                          !cancelled &&
-                          future &&
-                          colleagues.length > 0 && (
-                            <details className="mt-3">
-                              <summary className="cursor-pointer text-sm text-blue-700">
-                                Zatraži zamenu
-                              </summary>
-                              <form
-                                action={requestSwap}
-                                className="mt-3 flex flex-col gap-2"
-                              >
-                                <input
-                                  type="hidden"
-                                  name="assignment_id"
-                                  value={a.id}
-                                />
-                                <select
-                                  name="target_user_id"
-                                  required
-                                  className={inputCls}
-                                >
-                                  <option value="">— izaberi kolegu —</option>
-                                  {colleagues.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                      {c.full_name}
-                                    </option>
-                                  ))}
-                                </select>
-                                <input
-                                  type="text"
-                                  name="message"
-                                  maxLength={300}
-                                  placeholder="Poruka (opciono)"
-                                  className={inputCls}
-                                />
-                                <button
-                                  type="submit"
-                                  className="self-start rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                                >
-                                  Pošalji zahtev
-                                </button>
-                              </form>
-                            </details>
-                          )}
-                      </div>
+                      </td>
                     );
                   })}
-                </div>
-              )}
-            </section>
-          );
-        })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="px-5 py-3 text-xs text-zinc-400">
+          Klik na slobodan termin šalje prijavu menadžeru na odobrenje • zeleno
+          = vi radite • žuto = vaša prijava čeka • sivo = popunjeno/isteklo
+        </p>
+      </div>
+
+      {/* ===== Moje smene ove sedmice ===== */}
+      <div>
+        <h2 className="text-lg font-semibold text-zinc-900">
+          Moje smene ove sedmice
+        </h2>
+
+        {sp.withdrawn && (
+          <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            Prijava je povučena. ✅
+          </p>
+        )}
+        {sp.swap && (
+          <p className="mt-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            Zahtev za zamenu je poslat menadžeru. ✅
+          </p>
+        )}
+
+        {myAssignments.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-400">
+            Nemate smena ove sedmice. Prijavite se na slobodan termin u
+            kalendaru.
+          </p>
+        ) : (
+          <div className="mt-3 flex flex-col gap-4">
+            {Array.from({ length: 7 }, (_, i) => {
+              const day = addDays(weekStart, i);
+              const dayStr = toISODate(day);
+              const items = byDate.get(dayStr) ?? [];
+              if (items.length === 0) return null;
+
+              return (
+                <section key={dayStr}>
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+                    {DAY_NAMES[i]} {formatShort(day)}
+                  </h3>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    {items.map((a) => {
+                      const cancelled = a.shift.status === "cancelled";
+                      const future = a.shift.date >= todayStr;
+                      return (
+                        <div
+                          key={a.id}
+                          className={`rounded-2xl border border-zinc-200 bg-white p-4 ${
+                            cancelled ? "opacity-50" : ""
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span
+                                className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                                  a.shift.pool === "zatvoreni"
+                                    ? "bg-indigo-100 text-indigo-700"
+                                    : "bg-cyan-100 text-cyan-700"
+                                }`}
+                              >
+                                {POOL_LABELS[a.shift.pool]}
+                              </span>
+                              <h4 className="mt-2 font-semibold text-zinc-900">
+                                {TYPE_LABELS[a.shift.shift_type]}{" "}
+                                {cancelled && (
+                                  <span className="text-sm font-normal text-red-500">
+                                    (otkazana)
+                                  </span>
+                                )}
+                              </h4>
+                              <p className="text-sm text-zinc-600">
+                                {formatTime(a.shift.start_time)}–
+                                {formatTime(a.shift.end_time)}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                a.status === "approved"
+                                  ? "bg-green-100 text-green-700"
+                                  : "bg-amber-100 text-amber-700"
+                              }`}
+                            >
+                              {a.status === "approved"
+                                ? "Odobreno"
+                                : "Na čekanju"}
+                            </span>
+                          </div>
+
+                          {a.status === "pending" && !cancelled && (
+                            <form action={withdrawApplication} className="mt-3">
+                              <input type="hidden" name="id" value={a.id} />
+                              <button
+                                type="submit"
+                                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
+                              >
+                                Povuci prijavu
+                              </button>
+                            </form>
+                          )}
+
+                          {a.status === "approved" &&
+                            !cancelled &&
+                            future &&
+                            colleagues.length > 0 && (
+                              <details className="mt-3">
+                                <summary className="cursor-pointer text-sm text-blue-700">
+                                  Zatraži zamenu
+                                </summary>
+                                <form
+                                  action={requestSwap}
+                                  className="mt-3 flex flex-col gap-2"
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="assignment_id"
+                                    value={a.id}
+                                  />
+                                  <select
+                                    name="target_user_id"
+                                    required
+                                    className={inputCls}
+                                  >
+                                    <option value="">
+                                      — izaberi kolegu —
+                                    </option>
+                                    {colleagues.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {c.full_name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    name="message"
+                                    maxLength={300}
+                                    placeholder="Poruka (opciono)"
+                                    className={inputCls}
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="self-start rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                                  >
+                                    Pošalji zahtev
+                                  </button>
+                                </form>
+                              </details>
+                            )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

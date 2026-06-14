@@ -30,7 +30,15 @@ async function requireActiveWorker(): Promise<string> {
 
 export async function applyForShift(formData: FormData) {
   const shiftId = String(formData.get("shift_id") ?? "");
-  if (!UUID_RE.test(shiftId)) redirect("/available-shifts?error=invalid");
+  // Povratna adresa: stranica sa koje je prijava poslata.
+  const rawBack = String(formData.get("back") ?? "/available-shifts");
+  const back =
+    rawBack.startsWith("/my-schedule") || rawBack.startsWith("/available-shifts")
+      ? rawBack
+      : "/available-shifts";
+  const sep = back.includes("?") ? "&" : "?";
+
+  if (!UUID_RE.test(shiftId)) redirect(`${back}${sep}error=invalid`);
 
   const userId = await requireActiveWorker();
   const supabase = await createClient();
@@ -42,14 +50,14 @@ export async function applyForShift(formData: FormData) {
     .single();
 
   if (!shift || shift.status !== "active" || shift.date < toISODate(new Date())) {
-    redirect("/available-shifts?error=unavailable");
+    redirect(`${back}${sep}error=unavailable`);
   }
 
   const approved = (shift.shift_assignments ?? []).filter(
     (a: { status: string }) => a.status === "approved"
   ).length;
   if (approved >= shift.max_workers) {
-    redirect("/available-shifts?error=full");
+    redirect(`${back}${sep}error=full`);
   }
 
   // RLS dozvoljava insert samo za sebe i samo kao 'pending'.
@@ -59,7 +67,7 @@ export async function applyForShift(formData: FormData) {
 
   if (error) {
     const duplicate = error.code === "23505"; // unique violation
-    redirect(`/available-shifts?error=${duplicate ? "already" : "save"}`);
+    redirect(`${back}${sep}error=${duplicate ? "already" : "save"}`);
   }
 
   const { data: me } = await supabase
@@ -76,7 +84,7 @@ export async function applyForShift(formData: FormData) {
 
   revalidatePath("/available-shifts");
   revalidatePath("/my-schedule");
-  redirect("/available-shifts?applied=1");
+  redirect(`${back}${sep}applied=1`);
 }
 
 export async function withdrawApplication(formData: FormData) {
