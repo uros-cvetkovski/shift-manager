@@ -64,6 +64,7 @@ export default async function MySchedulePage({
   searchParams: Promise<{
     week?: string;
     pool?: string;
+    shift?: string;
     applied?: string;
     withdrawn?: string;
     swap?: string;
@@ -134,6 +135,23 @@ export default async function MySchedulePage({
 
   const myAssignments = (myRes.data ?? []) as unknown as MyAssignment[];
   const colleagues = colleaguesRes.data ?? [];
+
+  // Detalji smene za modal (klik na termin u kalendaru).
+  const UUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const shiftId = sp.shift && UUID_RE.test(sp.shift) ? sp.shift : undefined;
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  let detail: any = null;
+  if (shiftId) {
+    const { data } = await supabase
+      .from("shifts")
+      .select(
+        "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status, user_id, user:profiles!user_id(full_name))"
+      )
+      .eq("id", shiftId)
+      .single();
+    detail = data;
+  }
   const byDate = new Map<string, MyAssignment[]>();
   for (const a of myAssignments) {
     const list = byDate.get(a.shift.date) ?? [];
@@ -284,69 +302,31 @@ export default async function MySchedulePage({
                                 s.start_time
                               )}–${formatTime(s.end_time)}`;
 
+                              let label = `Slobodno (${approved}/${s.max_workers})`;
+                              let cls = TYPE_STYLES[type].pill;
                               if (mine) {
                                 const ok = mine.status === "approved";
-                                return (
-                                  <div
-                                    key={s.id}
-                                    className={`rounded-xl border px-2 py-2 text-center text-xs ${
-                                      ok
-                                        ? "border-green-300 bg-green-50 text-green-700"
-                                        : "border-amber-300 bg-amber-50 text-amber-700"
-                                    }`}
-                                  >
-                                    <span className="block font-semibold">
-                                      {time}
-                                    </span>
-                                    <span className="block">
-                                      {ok ? "Vi radite" : "Na čekanju"}
-                                    </span>
-                                  </div>
-                                );
+                                label = ok ? "Vi radite" : "Na čekanju";
+                                cls = ok
+                                  ? "border-green-300 bg-green-50 text-green-700"
+                                  : "border-amber-300 bg-amber-50 text-amber-700";
+                              } else if (full || isPast) {
+                                label = full ? "Popunjeno" : "Isteklo";
+                                cls =
+                                  "border-zinc-200 bg-zinc-50 text-zinc-400";
                               }
 
-                              if (full || isPast) {
-                                return (
-                                  <div
-                                    key={s.id}
-                                    className="rounded-xl border border-zinc-200 bg-zinc-50 px-2 py-2 text-center text-xs text-zinc-400"
-                                  >
-                                    <span className="block font-semibold">
-                                      {time}
-                                    </span>
-                                    <span className="block">
-                                      {full ? "Popunjeno" : "Isteklo"}
-                                    </span>
-                                  </div>
-                                );
-                              }
-
-                              // Slobodan termin — prijava jednim klikom.
                               return (
-                                <form key={s.id} action={applyForShift}>
-                                  <input
-                                    type="hidden"
-                                    name="shift_id"
-                                    value={s.id}
-                                  />
-                                  <input
-                                    type="hidden"
-                                    name="back"
-                                    value={backUrl}
-                                  />
-                                  <button
-                                    type="submit"
-                                    title="Prijavi se na ovu smenu"
-                                    className={`w-full rounded-xl border px-2 py-2 text-center text-xs transition-opacity hover:opacity-80 ${TYPE_STYLES[type].pill}`}
-                                  >
-                                    <span className="block font-semibold">
-                                      {time}
-                                    </span>
-                                    <span className="block">
-                                      Prijavi se ({approved}/{s.max_workers})
-                                    </span>
-                                  </button>
-                                </form>
+                                <Link
+                                  key={s.id}
+                                  href={`/my-schedule?week=${weekStartStr}&pool=${pool}&shift=${s.id}`}
+                                  className={`block rounded-xl border px-2 py-2 text-center text-xs transition-opacity hover:opacity-80 ${cls}`}
+                                >
+                                  <span className="block font-semibold">
+                                    {time}
+                                  </span>
+                                  <span className="block">{label}</span>
+                                </Link>
                               );
                             })}
                           </div>
@@ -518,6 +498,121 @@ export default async function MySchedulePage({
           </div>
         )}
       </div>
+
+      {/* ===== Modal: detalji smene + prijava ===== */}
+      {detail &&
+        (() => {
+          const approvedItems = (detail.shift_assignments ?? []).filter(
+            (a: { status: string }) => a.status === "approved"
+          );
+          const approvedNames = approvedItems.map(
+            (a: { user: { full_name: string } | null }) =>
+              a.user?.full_name ?? "?"
+          );
+          const approved = approvedItems.length;
+          const full = approved >= detail.max_workers;
+          const mine = (detail.shift_assignments ?? []).find(
+            (a: { status: string; user_id: string }) =>
+              a.user_id === myId &&
+              (a.status === "approved" || a.status === "pending")
+          );
+          const isFuture = detail.date >= todayStr;
+          const canApply =
+            detail.status === "active" && isFuture && !full && !mine;
+          const d = new Date(`${detail.date}T00:00:00`);
+          const dateStr = `${DAY_NAMES[(d.getDay() + 6) % 7]}, ${String(
+            d.getDate()
+          ).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(
+            2,
+            "0"
+          )}.${d.getFullYear()}.`;
+
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <Link
+                href={backUrl}
+                aria-label="Zatvori"
+                className="absolute inset-0 bg-black/40"
+              />
+              <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-zinc-900">
+                    Detalji smene
+                  </h2>
+                  <Link
+                    href={backUrl}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                  >
+                    ✕
+                  </Link>
+                </div>
+
+                <div className="mt-4 space-y-1">
+                  <span
+                    className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                      detail.pool === "zatvoreni"
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-cyan-100 text-cyan-700"
+                    }`}
+                  >
+                    {POOL_LABELS[detail.pool as Pool]}
+                  </span>
+                  <h3 className="text-lg font-semibold text-zinc-900">
+                    {TYPE_LABELS[detail.shift_type as ShiftType]}
+                  </h3>
+                  <p className="text-sm text-zinc-600">{dateStr}</p>
+                  <p className="text-sm text-zinc-600">
+                    {formatTime(detail.start_time)}–
+                    {formatTime(detail.end_time)}
+                  </p>
+                  <p className="text-sm text-zinc-500">
+                    🛟 {approved}/{detail.max_workers} popunjeno
+                  </p>
+                </div>
+
+                {approvedNames.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                      Već radi
+                    </p>
+                    <p className="mt-1 text-sm text-zinc-700">
+                      {approvedNames.join(", ")}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-5">
+                  {canApply ? (
+                    <form action={applyForShift}>
+                      <input type="hidden" name="shift_id" value={detail.id} />
+                      <input type="hidden" name="back" value={backUrl} />
+                      <button
+                        type="submit"
+                        className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700"
+                      >
+                        Prijavi me u smenu
+                      </button>
+                    </form>
+                  ) : mine ? (
+                    <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
+                      {mine.status === "approved"
+                        ? "Vi radite na ovoj smeni."
+                        : "Vaša prijava čeka odobrenje."}
+                    </p>
+                  ) : full ? (
+                    <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
+                      Smena je popunjena.
+                    </p>
+                  ) : (
+                    <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
+                      Smena više nije dostupna za prijavu.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 }
