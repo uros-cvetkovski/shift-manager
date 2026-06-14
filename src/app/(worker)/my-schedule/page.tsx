@@ -4,6 +4,7 @@ import {
   applyForShift,
   withdrawApplication,
   requestSwap,
+  cancelApprovedShift,
 } from "@/lib/worker/actions";
 import {
   POOL_LABELS,
@@ -68,6 +69,7 @@ export default async function MySchedulePage({
     applied?: string;
     withdrawn?: string;
     swap?: string;
+    cancelled?: string;
     error?: string;
   }>;
 }) {
@@ -228,6 +230,11 @@ export default async function MySchedulePage({
         {sp.applied && (
           <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
             Prijava je poslata — čeka odobrenje menadžera. ✅
+          </p>
+        )}
+        {sp.cancelled && (
+          <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            Smena je otkazana. Menadžer je obavešten. ✅
           </p>
         )}
         {sp.error && (
@@ -593,22 +600,79 @@ export default async function MySchedulePage({
                         Prijavi me u smenu
                       </button>
                     </form>
-                  ) : mine ? (
+                  ) : mine && mine.status === "pending" ? (
                     <div className="space-y-2">
-                      <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
-                        {mine.status === "approved"
-                          ? "Vi radite na ovoj smeni."
-                          : "Vaša prijava čeka odobrenje."}
+                      <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-sm text-amber-700">
+                        Vaša prijava čeka odobrenje.
                       </p>
-                      {mine.status === "pending" && (
-                        <form action={withdrawApplication}>
+                      <form action={withdrawApplication}>
+                        <input type="hidden" name="id" value={mine.id} />
+                        <input type="hidden" name="back" value={backUrl} />
+                        <button
+                          type="submit"
+                          className="w-full rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-700 hover:bg-red-50"
+                        >
+                          Otkaži prijavu
+                        </button>
+                      </form>
+                    </div>
+                  ) : mine && mine.status === "approved" ? (
+                    <div className="space-y-2">
+                      <p className="rounded-lg bg-green-50 px-3 py-2 text-center text-sm text-green-700">
+                        Vi radite na ovoj smeni.
+                      </p>
+                      {isFuture && colleagues.length > 0 && (
+                        <details>
+                          <summary className="cursor-pointer rounded-lg border border-blue-300 px-4 py-2.5 text-center font-medium text-blue-700 hover:bg-blue-50">
+                            Zatraži zamenu
+                          </summary>
+                          <form
+                            action={requestSwap}
+                            className="mt-2 flex flex-col gap-2"
+                          >
+                            <input
+                              type="hidden"
+                              name="assignment_id"
+                              value={mine.id}
+                            />
+                            <input type="hidden" name="back" value={backUrl} />
+                            <select
+                              name="target_user_id"
+                              required
+                              className={inputCls}
+                            >
+                              <option value="">— izaberi kolegu —</option>
+                              {colleagues.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.full_name}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              name="message"
+                              maxLength={300}
+                              placeholder="Poruka (opciono)"
+                              className={inputCls}
+                            />
+                            <button
+                              type="submit"
+                              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                            >
+                              Pošalji zahtev
+                            </button>
+                          </form>
+                        </details>
+                      )}
+                      {isFuture && (
+                        <form action={cancelApprovedShift}>
                           <input type="hidden" name="id" value={mine.id} />
                           <input type="hidden" name="back" value={backUrl} />
                           <button
                             type="submit"
                             className="w-full rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-700 hover:bg-red-50"
                           >
-                            Otkaži prijavu
+                            Otkaži smenu
                           </button>
                         </form>
                       )}

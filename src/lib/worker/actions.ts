@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { toISODate } from "@/lib/dates";
 import { notifyManagers, notifyUser } from "@/lib/notifications/notify";
 
@@ -117,17 +118,20 @@ export async function requestSwap(formData: FormData) {
   const assignmentId = String(formData.get("assignment_id") ?? "");
   const targetUserId = String(formData.get("target_user_id") ?? "");
   const message = String(formData.get("message") ?? "").trim();
+  const rawBack = String(formData.get("back") ?? "/my-schedule");
+  const back = rawBack.startsWith("/my-schedule") ? rawBack : "/my-schedule";
+  const sep = back.includes("?") ? "&" : "?";
 
   if (
     !UUID_RE.test(assignmentId) ||
     !UUID_RE.test(targetUserId) ||
     message.length > 300
   ) {
-    redirect("/my-schedule?error=invalid");
+    redirect(`${back}${sep}error=invalid`);
   }
 
   const userId = await requireActiveWorker();
-  if (targetUserId === userId) redirect("/my-schedule?error=invalid");
+  if (targetUserId === userId) redirect(`${back}${sep}error=invalid`);
 
   const supabase = await createClient();
 
@@ -150,7 +154,7 @@ export async function requestSwap(formData: FormData) {
     shift.status !== "active" ||
     shift.date < toISODate(new Date())
   ) {
-    redirect("/my-schedule?error=invalid");
+    redirect(`${back}${sep}error=invalid`);
   }
 
   // Kolega mora biti aktivan radnik.
@@ -161,7 +165,7 @@ export async function requestSwap(formData: FormData) {
     .single();
 
   if (!target || target.role !== "worker" || !target.is_active) {
-    redirect("/my-schedule?error=invalid");
+    redirect(`${back}${sep}error=invalid`);
   }
 
   const { error } = await supabase.from("swap_requests").insert({
@@ -172,7 +176,7 @@ export async function requestSwap(formData: FormData) {
     status: "pending",
   });
 
-  if (error) redirect("/my-schedule?error=save");
+  if (error) redirect(`${back}${sep}error=save`);
 
   const { data: me } = await supabase
     .from("profiles")
@@ -196,7 +200,69 @@ export async function requestSwap(formData: FormData) {
 
   revalidatePath("/my-schedule");
   revalidatePath("/requests");
-  redirect("/my-schedule?swap=1");
+  redirect(`${back}${sep}swap=1`);
+}
+
+export async function cancelApprovedShift(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const rawBack = String(formData.get("back") ?? "/my-schedule");
+  const back = rawBack.startsWith("/my-schedule") ? rawBack : "/my-schedule";
+  const sep = back.includes("?") ? "&" : "?";
+
+  if (!UUID_RE.test(id)) redirect(`${back}${sep}error=invalid`);
+
+  const userId = await requireActiveWorker();
+  const supabase = await createClient();
+
+  // Sme se otkazati samo sopstvena odobrena buduća smena.
+  const { data: assignment } = await supabase
+    .from("shift_assignments")
+    .select("user_id, status, shifts(date, status)")
+    .eq("id", id)
+    .single();
+
+  const shift = assignment?.shifts as unknown as
+    | { date: string; status: string }
+    | null;
+
+  if (
+    !assignment ||
+    assignment.user_id !== userId ||
+    assignment.status !== "approved" ||
+    !shift ||
+    shift.status !== "active" ||
+    shift.date < toISODate(new Date())
+  ) {
+    redirect(`${back}${sep}error=invalid`);
+  }
+
+  // RLS dozvoljava radniku update samo nad pending; odobrenu otkazuje
+  // admin klijent (server je već proverio vlasništvo i uslove).
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("shift_assignments")
+    .update({ status: "cancelled" })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("status", "approved");
+
+  if (error) redirect(`${back}${sep}error=save`);
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .single();
+  await notifyManagers({
+    type: "assignment_cancelled",
+    title: "Spasilac je otkazao smenu",
+    body: me?.full_name ?? undefined,
+    link: "/approvals",
+  });
+
+  revalidatePath("/my-schedule");
+  revalidatePath("/dashboard");
+  redirect(`${back}${sep}cancelled=1`);
 }
 
 export async function requestTimeOff(formData: FormData) {
