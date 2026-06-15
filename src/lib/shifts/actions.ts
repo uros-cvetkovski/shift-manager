@@ -5,12 +5,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireManager } from "@/lib/auth/require-manager";
 import {
+  POOL_LABELS,
+  TYPE_LABELS,
   TYPES_BY_POOL,
   templateFor,
   type Pool,
   type ShiftType,
 } from "@/lib/shift-templates";
-import { startOfWeek, toISODate } from "@/lib/dates";
+import { formatTime, startOfWeek, toISODate } from "@/lib/dates";
+import { notifyUsers } from "@/lib/notifications/notify";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -113,12 +116,47 @@ export async function cancelShift(formData: FormData) {
   if (!UUID_RE.test(id)) redirect("/shifts?error=invalid");
 
   const supabase = await createClient();
+
+  // Podaci o smeni + prijavljeni (da ih obavestimo o otkazivanju).
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select(
+      "pool, shift_type, date, start_time, end_time, shift_assignments(user_id, status)"
+    )
+    .eq("id", id)
+    .single();
+
   const { error } = await supabase
     .from("shifts")
     .update({ status: "cancelled" })
     .eq("id", id);
 
   if (error) redirect("/shifts?error=save");
+
+  // Obavesti sve prijavljene (na čekanju i odobrene).
+  if (shift) {
+    const affected = (shift.shift_assignments ?? [])
+      .filter(
+        (a: { status: string }) =>
+          a.status === "pending" || a.status === "approved"
+      )
+      .map((a: { user_id: string }) => a.user_id);
+
+    const d = new Date(`${shift.date}T00:00:00`);
+    const dateStr = `${String(d.getDate()).padStart(2, "0")}.${String(
+      d.getMonth() + 1
+    ).padStart(2, "0")}.`;
+    await notifyUsers(affected, {
+      type: "shift_cancelled",
+      title: "Smena je otkazana",
+      body: `${POOL_LABELS[shift.pool as Pool]} • ${TYPE_LABELS[
+        shift.shift_type as ShiftType
+      ].replace(" smena", "")} (${dateStr} ${formatTime(
+        shift.start_time
+      )}–${formatTime(shift.end_time)})`,
+      link: "/my-schedule",
+    });
+  }
 
   revalidatePath("/dashboard");
   revalidatePath("/shifts");
@@ -138,9 +176,43 @@ export async function deleteShift(formData: FormData) {
   await requireManager();
 
   const supabase = await createClient();
+
+  // Pre brisanja: prijavljeni (da ih obavestimo) + podaci o smeni.
+  const { data: shift } = await supabase
+    .from("shifts")
+    .select(
+      "pool, shift_type, date, start_time, end_time, shift_assignments(user_id, status)"
+    )
+    .eq("id", id)
+    .single();
+
   const { error } = await supabase.from("shifts").delete().eq("id", id);
 
   if (error) redirect("/shifts?error=save");
+
+  if (shift) {
+    const affected = (shift.shift_assignments ?? [])
+      .filter(
+        (a: { status: string }) =>
+          a.status === "pending" || a.status === "approved"
+      )
+      .map((a: { user_id: string }) => a.user_id);
+
+    const d = new Date(`${shift.date}T00:00:00`);
+    const dateStr = `${String(d.getDate()).padStart(2, "0")}.${String(
+      d.getMonth() + 1
+    ).padStart(2, "0")}.`;
+    await notifyUsers(affected, {
+      type: "shift_cancelled",
+      title: "Smena je otkazana",
+      body: `${POOL_LABELS[shift.pool as Pool]} • ${TYPE_LABELS[
+        shift.shift_type as ShiftType
+      ].replace(" smena", "")} (${dateStr} ${formatTime(
+        shift.start_time
+      )}–${formatTime(shift.end_time)})`,
+      link: "/my-schedule",
+    });
+  }
 
   revalidatePath("/dashboard");
   revalidatePath("/shifts");

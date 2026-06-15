@@ -15,6 +15,20 @@ export async function notifyUser(userId: string, p: Payload) {
   });
 }
 
+/** Kreira isto obaveštenje za više korisnika odjednom. */
+export async function notifyUsers(userIds: string[], p: Payload) {
+  if (userIds.length === 0) return;
+  const admin = createAdminClient();
+  const rows = userIds.map((uid) => ({
+    user_id: uid,
+    type: p.type,
+    title: p.title,
+    body: p.body ?? null,
+    link: p.link ?? null,
+  }));
+  await admin.from("notifications").insert(rows);
+}
+
 /** Kreira obaveštenje za sve aktivne menadžere. */
 export async function notifyManagers(p: Payload) {
   const admin = createAdminClient();
