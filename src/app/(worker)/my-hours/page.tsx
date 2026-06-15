@@ -82,10 +82,6 @@ export default async function MyHoursPage() {
   return (
     <div>
       <h1 className="text-xl font-semibold text-zinc-900">Moji sati</h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        Računaju se odobrene smene kojima je istekla satnica ili su ručno
-        overene kao odrađene.
-      </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {stats.map((s) => (
