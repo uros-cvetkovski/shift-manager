@@ -13,6 +13,7 @@ const ERRORS: Record<string, string> = {
   unavailable: "Smena više nije dostupna.",
   full: "Smena je u međuvremenu popunjena.",
   already: "Već ste prijavljeni na ovu smenu.",
+  timeoff: "Imate odobren slobodan dan u tom periodu — prijava nije moguća.",
   save: "Prijava nije uspela. Pokušajte ponovo.",
 };
 
@@ -48,25 +49,41 @@ export default async function AvailableShiftsPage({
   const today = toISODate(new Date());
   const horizon = toISODate(addDays(new Date(), 27));
 
-  const { data } = await supabase
-    .from("shifts")
-    .select(
-      "id, pool, shift_type, date, start_time, end_time, max_workers, notes, shift_assignments(status, user_id)"
-    )
-    .eq("status", "active")
-    .gte("date", today)
-    .lte("date", horizon)
-    .order("date")
-    .order("start_time");
+  const [shiftsRes, timeOffRes] = await Promise.all([
+    supabase
+      .from("shifts")
+      .select(
+        "id, pool, shift_type, date, start_time, end_time, max_workers, notes, shift_assignments(status, user_id)"
+      )
+      .eq("status", "active")
+      .gte("date", today)
+      .lte("date", horizon)
+      .order("date")
+      .order("start_time"),
+    supabase
+      .from("time_off_requests")
+      .select("date_from, date_to")
+      .eq("user_id", user!.id)
+      .eq("status", "approved")
+      .gte("date_to", today),
+  ]);
 
-  const shifts = ((data ?? []) as ShiftRow[]).filter((s) => {
+  const timeOff = (timeOffRes.data ?? []) as {
+    date_from: string;
+    date_to: string;
+  }[];
+  const isOffDay = (dateStr: string) =>
+    timeOff.some((t) => t.date_from <= dateStr && dateStr <= t.date_to);
+
+  const shifts = ((shiftsRes.data ?? []) as ShiftRow[]).filter((s) => {
     const approved = s.shift_assignments.filter(
       (a) => a.status === "approved"
     ).length;
     const mine = s.shift_assignments.some(
       (a) => a.user_id === user?.id && a.status !== "rejected"
     );
-    return approved < s.max_workers && !mine;
+    // Sakrij smene na danima kada radnik ima odobren slobodan dan.
+    return approved < s.max_workers && !mine && !isOffDay(s.date);
   });
 
   const byDate = new Map<string, ShiftRow[]>();

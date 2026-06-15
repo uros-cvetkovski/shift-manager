@@ -62,6 +62,17 @@ export async function applyForShift(formData: FormData) {
     redirect(`${back}${sep}error=full`);
   }
 
+  // Odobren slobodan dan koji pokriva datum smene → prijava nije moguća.
+  const { data: timeoff } = await supabase
+    .from("time_off_requests")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "approved")
+    .lte("date_from", shift.date)
+    .gte("date_to", shift.date)
+    .maybeSingle();
+  if (timeoff) redirect(`${back}${sep}error=timeoff`);
+
   // Da li već postoji red za ovu smenu i radnika (unique shift_id+user_id)?
   const { data: existing } = await supabase
     .from("shift_assignments")

@@ -31,6 +31,7 @@ const ERRORS: Record<string, string> = {
   already: "Već ste prijavljeni na ovu smenu.",
   reason: "Unesite razlog odustajanja od smene.",
   onshift: "Taj kolega već radi ovu smenu.",
+  timeoff: "Imate odobren slobodan dan u tom periodu — prijava nije moguća.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 
@@ -97,7 +98,7 @@ export default async function MySchedulePage({
   } = await supabase.auth.getUser();
   const myId = user!.id;
 
-  const [calRes, myRes, colleaguesRes] = await Promise.all([
+  const [calRes, myRes, colleaguesRes, timeOffRes] = await Promise.all([
     // Sve aktivne smene izabranog bazena za nedelju (za kalendar).
     supabase
       .from("shifts")
@@ -126,6 +127,14 @@ export default async function MySchedulePage({
       .eq("is_active", true)
       .neq("id", myId)
       .order("full_name"),
+    // Odobreni slobodni dani koji se preklapaju sa nedeljom.
+    supabase
+      .from("time_off_requests")
+      .select("date_from, date_to")
+      .eq("user_id", myId)
+      .eq("status", "approved")
+      .lte("date_from", weekEndStr)
+      .gte("date_to", weekStartStr),
   ]);
 
   const calShifts = (calRes.data ?? []) as unknown as CalShift[];
@@ -139,6 +148,14 @@ export default async function MySchedulePage({
 
   const myAssignments = (myRes.data ?? []) as unknown as MyAssignment[];
   const colleagues = colleaguesRes.data ?? [];
+
+  // Da li je dati dan pokriven odobrenim slobodnim danom?
+  const timeOff = (timeOffRes.data ?? []) as {
+    date_from: string;
+    date_to: string;
+  }[];
+  const isOffDay = (dateStr: string) =>
+    timeOff.some((t) => t.date_from <= dateStr && dateStr <= t.date_to);
 
   // Detalji smene za modal (klik na termin u kalendaru).
   const UUID_RE =
@@ -287,6 +304,7 @@ export default async function MySchedulePage({
                     const dayStr = toISODate(day);
                     const cell = byCell.get(`${dayStr}|${type}`) ?? [];
                     const isPast = dayStr < todayStr;
+                    const off = isOffDay(dayStr);
 
                     return (
                       <td key={dayStr} className="px-2 py-3 align-middle">
@@ -319,6 +337,10 @@ export default async function MySchedulePage({
                                 cls = ok
                                   ? "border-green-300 bg-green-50 text-green-700"
                                   : "border-amber-300 bg-amber-50 text-amber-700";
+                              } else if (off) {
+                                label = "Slobodan dan";
+                                cls =
+                                  "border-zinc-200 bg-zinc-50 text-zinc-400";
                               } else if (full || isPast) {
                                 label = full ? "Popunjeno" : "Isteklo";
                                 cls =
@@ -526,8 +548,9 @@ export default async function MySchedulePage({
               (a.status === "approved" || a.status === "pending")
           );
           const isFuture = detail.date >= todayStr;
+          const offDay = isOffDay(detail.date);
           const canApply =
-            detail.status === "active" && isFuture && !full && !mine;
+            detail.status === "active" && isFuture && !full && !mine && !offDay;
           // Kolege koji već rade ovu smenu ne mogu biti meta zamene.
           const busyIds = new Set(
             (detail.shift_assignments ?? [])
@@ -710,6 +733,10 @@ export default async function MySchedulePage({
                         </details>
                       )}
                     </div>
+                  ) : offDay ? (
+                    <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
+                      Imate odobren slobodan dan — prijava nije moguća.
+                    </p>
                   ) : full ? (
                     <p className="rounded-lg bg-zinc-100 px-3 py-2 text-center text-sm text-zinc-600">
                       Smena je popunjena.
