@@ -103,17 +103,43 @@ export async function createShift(formData: FormData) {
   redirect(`/dashboard?week=${weekParam(date)}&pool=${pool}&created=1`);
 }
 
+const CANCEL_REASONS: Record<string, string> = {
+  greska: "Greška pri pravljenju",
+  vreme: "Loši vremenski uslovi",
+};
+
 export async function cancelShift(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const week = String(formData.get("week") ?? "");
+  const reasonType = String(formData.get("reason_type") ?? "");
+  const reasonOther = String(formData.get("reason_other") ?? "").trim();
   const rawBack = String(formData.get("back") ?? "");
   // Povratak na kalendar (dashboard) kad se otkazuje iz modala.
   const back =
     rawBack.startsWith("/dashboard") || rawBack.startsWith("/shifts")
       ? rawBack
       : "";
+  const errSep = back
+    ? back.includes("?")
+      ? "&"
+      : "?"
+    : "?";
+  const errBase = back || "/shifts";
 
   if (!UUID_RE.test(id)) redirect("/shifts?error=invalid");
+
+  // Razlog otkazivanja je obavezan.
+  let reason: string;
+  if (reasonType === "drugo") {
+    if (reasonOther.length < 3 || reasonOther.length > 300) {
+      redirect(`${errBase}${errSep}error=reason`);
+    }
+    reason = reasonOther;
+  } else if (CANCEL_REASONS[reasonType]) {
+    reason = CANCEL_REASONS[reasonType];
+  } else {
+    redirect(`${errBase}${errSep}error=reason`);
+  }
 
   const supabase = await createClient();
 
@@ -153,7 +179,7 @@ export async function cancelShift(formData: FormData) {
         shift.shift_type as ShiftType
       ].replace(" smena", "")} (${dateStr} ${formatTime(
         shift.start_time
-      )}–${formatTime(shift.end_time)})`,
+      )}–${formatTime(shift.end_time)}) — razlog: ${reason}`,
       link: "/my-schedule",
     });
   }

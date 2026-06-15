@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { cancelShift } from "@/lib/shifts/actions";
 import DeleteShiftButton from "@/components/shifts/DeleteShiftButton";
+import CancelShiftForm from "@/components/shifts/CancelShiftForm";
 import {
   POOL_LABELS,
   TYPE_LABELS,
@@ -131,7 +131,9 @@ export default async function ShiftsHistoryPage({
       )}
       {sp.error && (
         <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          Akcija nije uspela. Pokušajte ponovo.
+          {sp.error === "reason"
+            ? "Izaberite ili upišite razlog otkazivanja."
+            : "Akcija nije uspela. Pokušajte ponovo."}
         </p>
       )}
 
@@ -235,19 +237,9 @@ export default async function ShiftsHistoryPage({
                         <span className="text-zinc-300">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
-                        {canCancel && (
-                          <form action={cancelShift}>
-                            <input type="hidden" name="id" value={s.id} />
-                            <button
-                              type="submit"
-                              className="rounded-lg border border-amber-200 px-2.5 py-1 text-xs text-amber-700 hover:bg-amber-50"
-                            >
-                              Otkaži
-                            </button>
-                          </form>
-                        )}
+                    <td className="px-4 py-3 align-top">
+                      <div className="flex flex-col items-end gap-2">
+                        {canCancel && <CancelShiftForm shiftId={s.id} />}
                         <DeleteShiftButton id={s.id} />
                       </div>
                     </td>

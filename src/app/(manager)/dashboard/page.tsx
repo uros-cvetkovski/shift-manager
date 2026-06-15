@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NewShiftForm from "@/components/shifts/NewShiftForm";
-import { cancelShift } from "@/lib/shifts/actions";
+import CancelShiftForm from "@/components/shifts/CancelShiftForm";
 import { setAttendance, markAllWorked } from "@/lib/attendance/actions";
 import { setShiftLead } from "@/lib/lead/actions";
 import { effectiveLeadUserId } from "@/lib/lead";
@@ -41,6 +41,7 @@ const ERRORS: Record<string, string> = {
   invalid: "Podaci nisu ispravni — proverite unos.",
   exists: "Smena tog tipa već postoji za izabrani dan — može postojati samo jedna.",
   rule: "Ta smena ne postoji po rasporedu (npr. zatvoreni bazen vikendom nema prvu smenu).",
+  reason: "Izaberite ili upišite razlog otkazivanja.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 
@@ -794,29 +795,9 @@ export default async function DashboardPage({
 
                 {shiftDetail.status === "active" &&
                   shiftDetail.date >= todayStr && (
-                    <details className="mt-3 border-t border-zinc-100 pt-3">
-                      <summary className="cursor-pointer text-center text-sm font-medium text-red-600">
-                        Otkaži smenu
-                      </summary>
-                      <form action={cancelShift} className="mt-2">
-                        <input
-                          type="hidden"
-                          name="id"
-                          value={shiftDetail.id}
-                        />
-                        <input type="hidden" name="back" value={baseUrl} />
-                        <p className="mb-2 text-center text-xs text-zinc-500">
-                          Smena se sklanja iz kalendara (ostaje u istoriji kao
-                          otkazana).
-                        </p>
-                        <button
-                          type="submit"
-                          className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                        >
-                          Potvrdi otkazivanje
-                        </button>
-                      </form>
-                    </details>
+                    <div className="mt-3 border-t border-zinc-100 pt-3">
+                      <CancelShiftForm shiftId={shiftDetail.id} back={baseUrl} />
+                    </div>
                   )}
               </div>
             )}
