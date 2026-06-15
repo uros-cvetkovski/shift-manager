@@ -40,6 +40,7 @@ type ShiftRow = {
   end_time: string;
   max_workers: number;
   status: "active" | "cancelled";
+  cancel_reason: string | null;
   shift_assignments: {
     status: string;
     worked: boolean | null;
@@ -93,7 +94,7 @@ export default async function ShiftsHistoryPage({
   let query = supabase
     .from("shifts")
     .select(
-      "id, pool, shift_type, date, start_time, end_time, max_workers, status, shift_assignments(status, worked, user:profiles!user_id(full_name))"
+      "id, pool, shift_type, date, start_time, end_time, max_workers, status, cancel_reason, shift_assignments(status, worked, user:profiles!user_id(full_name))"
     )
     .order("date", { ascending: false })
     .order("start_time")
@@ -223,12 +224,17 @@ export default async function ShiftsHistoryPage({
                     <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
                       {formatTime(s.start_time)}–{formatTime(s.end_time)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}
+                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}
                       >
                         {badge.label}
                       </span>
+                      {st === "otkazana" && s.cancel_reason && (
+                        <p className="mt-1 max-w-[180px] text-xs text-zinc-400">
+                          {s.cancel_reason}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-zinc-600">
                       {workers.length > 0 ? (

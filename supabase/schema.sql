@@ -52,6 +52,8 @@ create table public.shifts (
   max_workers integer not null default 1 check (max_workers > 0),
   notes text,
   status text not null default 'active' check (status in ('active', 'cancelled')),
+  -- Razlog otkazivanja (popunjava se kad se smena otkaže).
+  cancel_reason text,
   -- Ručno postavljen glavni spasilac (override). NULL = automatski
   -- (spasilac sa najviše iskustva među odobrenima).
   lead_user_id uuid references public.profiles(id),

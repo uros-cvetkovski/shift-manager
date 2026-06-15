@@ -154,7 +154,7 @@ export async function cancelShift(formData: FormData) {
 
   const { error } = await supabase
     .from("shifts")
-    .update({ status: "cancelled" })
+    .update({ status: "cancelled", cancel_reason: reason })
     .eq("id", id);
 
   if (error) redirect("/shifts?error=save");
