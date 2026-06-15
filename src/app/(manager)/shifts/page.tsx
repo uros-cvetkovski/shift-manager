@@ -9,7 +9,7 @@ import {
   type ShiftType,
 } from "@/lib/shift-templates";
 import { DAY_NAMES, formatTime, nowTimeStr, toISODate } from "@/lib/dates";
-import { allApprovedWorked, shiftEnded } from "@/lib/shift-status";
+import { anyApprovedWorked, shiftEnded } from "@/lib/shift-status";
 
 const inputCls =
   "rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -54,7 +54,7 @@ function deriveStatus(
 ): HistoryStatus {
   if (s.status === "cancelled") return "otkazana";
   // Ručno overeno (svi prisutni) → odrađena bez obzira na vreme.
-  if (allApprovedWorked(s.shift_assignments)) return "odradjena";
+  if (anyApprovedWorked(s.shift_assignments)) return "odradjena";
   if (shiftEnded(s.date, s.end_time, today, nowTime)) return "odradjena";
   if (s.date === today && s.start_time <= nowTime) return "utoku";
   return "predstojeca";

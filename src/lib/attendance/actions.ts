@@ -47,3 +47,35 @@ export async function setAttendance(formData: FormData) {
   revalidatePath("/reports");
   redirect(safeBack);
 }
+
+/** Označava sve odobrene spasioce na smeni kao prisutne odjednom. */
+export async function markAllWorked(formData: FormData) {
+  const shiftId = String(formData.get("shift_id") ?? "");
+  const back = String(formData.get("back") ?? "/dashboard");
+  const safeBack =
+    back.startsWith("/dashboard") || back.startsWith("/shifts")
+      ? back
+      : "/dashboard";
+
+  if (!UUID_RE.test(shiftId)) {
+    redirect(`${safeBack}${safeBack.includes("?") ? "&" : "?"}error=invalid`);
+  }
+
+  await requireManager();
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("shift_assignments")
+    .update({ worked: true })
+    .eq("shift_id", shiftId)
+    .eq("status", "approved");
+
+  if (error) {
+    redirect(`${safeBack}${safeBack.includes("?") ? "&" : "?"}error=save`);
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/shifts");
+  revalidatePath("/reports");
+  redirect(safeBack);
+}

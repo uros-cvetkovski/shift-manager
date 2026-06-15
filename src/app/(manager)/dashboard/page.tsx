@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NewShiftForm from "@/components/shifts/NewShiftForm";
-import { setAttendance } from "@/lib/attendance/actions";
+import { setAttendance, markAllWorked } from "@/lib/attendance/actions";
 import { setShiftLead } from "@/lib/lead/actions";
 import { effectiveLeadUserId } from "@/lib/lead";
-import { allApprovedWorked, shiftEnded } from "@/lib/shift-status";
+import { anyApprovedWorked, shiftEnded } from "@/lib/shift-status";
 import { MONTHS, TYPE_STYLES, weekLabel } from "@/lib/calendar-ui";
 import {
   POOL_LABELS,
@@ -287,7 +287,7 @@ export default async function DashboardPage({
                           ).length;
                           // Odrađena = istekla satnica ILI svi ručno označeni
                           // kao prisutni. U toku = traje i nije već overena.
-                          const worked = allApprovedWorked(s.shift_assignments);
+                          const worked = anyApprovedWorked(s.shift_assignments);
                           const timeEnded = shiftEnded(
                             s.date,
                             s.end_time,
@@ -572,6 +572,28 @@ export default async function DashboardPage({
                       )}
                   </div>
                 )}
+
+                {/* Označi sve prisutne odjednom */}
+                {shiftDetail.status === "active" &&
+                  shiftDetail.date <= todayStr &&
+                  (shiftDetail.shift_assignments ?? []).some(
+                    (a: { status: string }) => a.status === "approved"
+                  ) && (
+                    <form action={markAllWorked} className="mt-4">
+                      <input
+                        type="hidden"
+                        name="shift_id"
+                        value={shiftDetail.id}
+                      />
+                      <input type="hidden" name="back" value={detailBackUrl} />
+                      <button
+                        type="submit"
+                        className="w-full rounded-lg border border-green-600 bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+                      >
+                        ✓ Svi su bili prisutni
+                      </button>
+                    </form>
+                  )}
 
                 {(
                   [

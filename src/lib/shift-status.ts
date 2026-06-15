@@ -12,12 +12,13 @@ export function shiftEnded(
   return endTime <= nowTime;
 }
 
-/** Svi odobreni spasioci ručno označeni kao prisutni (i ima ih bar jedan). */
-export function allApprovedWorked(
+/** Bar jedan odobreni spasilac ručno označen kao prisutan → smena je odrađena. */
+export function anyApprovedWorked(
   assignments: { status: string; worked: boolean | null }[]
 ): boolean {
-  const approved = assignments.filter((a) => a.status === "approved");
-  return approved.length > 0 && approved.every((a) => a.worked === true);
+  return assignments.some(
+    (a) => a.status === "approved" && a.worked === true
+  );
 }
 
 /**
