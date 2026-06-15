@@ -30,6 +30,7 @@ const ERRORS: Record<string, string> = {
   full: "Smena je u međuvremenu popunjena.",
   already: "Već ste prijavljeni na ovu smenu.",
   reason: "Unesite razlog odustajanja od smene.",
+  onshift: "Taj kolega već radi ovu smenu.",
   save: "Čuvanje nije uspelo. Pokušajte ponovo.",
 };
 
@@ -527,6 +528,16 @@ export default async function MySchedulePage({
           const isFuture = detail.date >= todayStr;
           const canApply =
             detail.status === "active" && isFuture && !full && !mine;
+          // Kolege koji već rade ovu smenu ne mogu biti meta zamene.
+          const busyIds = new Set(
+            (detail.shift_assignments ?? [])
+              .filter(
+                (a: { status: string }) =>
+                  a.status === "approved" || a.status === "pending"
+              )
+              .map((a: { user_id: string }) => a.user_id)
+          );
+          const swapColleagues = colleagues.filter((c) => !busyIds.has(c.id));
           const d = new Date(`${detail.date}T00:00:00`);
           const dateStr = `${DAY_NAMES[(d.getDay() + 6) % 7]}, ${String(
             d.getDate()
@@ -622,7 +633,7 @@ export default async function MySchedulePage({
                       <p className="rounded-lg bg-green-50 px-3 py-2 text-center text-sm text-green-700">
                         Vi radite na ovoj smeni.
                       </p>
-                      {isFuture && colleagues.length > 0 && (
+                      {isFuture && swapColleagues.length > 0 && (
                         <details>
                           <summary className="cursor-pointer rounded-lg border border-blue-300 px-4 py-2.5 text-center font-medium text-blue-700 hover:bg-blue-50">
                             Zatraži zamenu
@@ -643,7 +654,7 @@ export default async function MySchedulePage({
                               className={inputCls}
                             >
                               <option value="">— izaberi kolegu —</option>
-                              {colleagues.map((c) => (
+                              {swapColleagues.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.full_name}
                                 </option>

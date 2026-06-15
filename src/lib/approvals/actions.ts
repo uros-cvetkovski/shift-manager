@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireManager } from "@/lib/auth/require-manager";
 import { notifyUser } from "@/lib/notifications/notify";
+import { reassignSwap } from "@/lib/swaps/finalize";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -123,11 +124,21 @@ export async function decideSwap(formData: FormData) {
 
   // Odobreno od menadžera. Izvrši zamenu samo ako je i kolega prihvatio.
   if (swap.target_status === "accepted") {
-    const { error: reassignError } = await supabase
-      .from("shift_assignments")
-      .update({ user_id: swap.target_user_id })
-      .eq("id", swap.assignment_id);
-    if (reassignError) redirect("/approvals?error=conflict");
+    const result = await reassignSwap(swap.assignment_id, swap.target_user_id);
+    if (result !== "ok") {
+      // Ne može da se prebaci → poništi zamenu i obavesti.
+      await supabase
+        .from("swap_requests")
+        .update({ status: "rejected" })
+        .eq("id", id);
+      await notifyUser(swap.requester_id, {
+        type: "swap_decision",
+        title: "Zamena nije moguća",
+        body: "Kolega već radi tu smenu",
+        link: "/requests",
+      });
+      redirect("/approvals?error=conflict");
+    }
 
     await notifyUser(swap.requester_id, {
       type: "swap_decision",

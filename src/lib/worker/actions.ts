@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { toISODate } from "@/lib/dates";
 import { notifyManagers, notifyUser } from "@/lib/notifications/notify";
+import { reassignSwap } from "@/lib/swaps/finalize";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -165,7 +166,7 @@ export async function requestSwap(formData: FormData) {
   // Zamena važi samo za sopstvenu odobrenu smenu koja nije prošla.
   const { data: assignment } = await supabase
     .from("shift_assignments")
-    .select("user_id, status, shifts(date, status)")
+    .select("shift_id, user_id, status, shifts(date, status)")
     .eq("id", assignmentId)
     .single();
 
@@ -194,6 +195,16 @@ export async function requestSwap(formData: FormData) {
   if (!target || target.role !== "worker" || !target.is_active) {
     redirect(`${back}${sep}error=invalid`);
   }
+
+  // Kolega ne sme već raditi tu smenu (inače zamena nema smisla).
+  const { data: clash } = await supabase
+    .from("shift_assignments")
+    .select("id")
+    .eq("shift_id", assignment.shift_id)
+    .eq("user_id", targetUserId)
+    .in("status", ["pending", "approved"])
+    .maybeSingle();
+  if (clash) redirect(`${back}${sep}error=onshift`);
 
   const { data: inserted, error } = await supabase
     .from("swap_requests")
@@ -286,15 +297,24 @@ export async function respondToSwap(formData: FormData) {
 
   if (swap.status === "approved") {
     // Menadžer je već odobrio → izvrši zamenu.
-    const { error: reassignError } = await admin
-      .from("shift_assignments")
-      .update({ user_id: swap.target_user_id })
-      .eq("id", swap.assignment_id);
-    if (!reassignError) {
+    const result = await reassignSwap(swap.assignment_id, swap.target_user_id);
+    if (result === "ok") {
       await notifyUser(swap.requester_id, {
         type: "swap_decision",
         title: "Zamena odobrena",
         body: "Kolega i menadžer su odobrili",
+        link: "/requests",
+      });
+    } else {
+      // Ne može da se prebaci (npr. već radite tu smenu) — poništi zamenu.
+      await admin
+        .from("swap_requests")
+        .update({ status: "rejected" })
+        .eq("id", id);
+      await notifyUser(swap.requester_id, {
+        type: "swap_decision",
+        title: "Zamena nije moguća",
+        body: "Kolega već radi tu smenu",
         link: "/requests",
       });
     }
