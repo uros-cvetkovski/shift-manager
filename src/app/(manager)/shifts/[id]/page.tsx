@@ -47,7 +47,7 @@ export default async function ShiftDetailPage({
   const { data: shift } = await supabase
     .from("shifts")
     .select(
-      "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, lead_user_id, shift_assignments(id, status, created_at, user_id, user:profiles!user_id(full_name, email, experience))"
+      "id, pool, shift_type, date, start_time, end_time, max_workers, notes, status, cancel_reason, lead_user_id, shift_assignments(id, status, created_at, user_id, user:profiles!user_id(full_name, email, experience))"
     )
     .eq("id", id)
     .single();
@@ -101,6 +101,11 @@ export default async function ShiftDetailPage({
         <p className="mt-2 text-sm text-zinc-500">
           🛟 {approvedCount}/{shift.max_workers} odobreno
         </p>
+        {shift.status === "cancelled" && shift.cancel_reason && (
+          <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            Razlog otkazivanja: {shift.cancel_reason}
+          </p>
+        )}
         {shift.notes && (
           <p className="mt-2 text-sm italic text-zinc-400">{shift.notes}</p>
         )}

@@ -110,15 +110,7 @@ export default async function ShiftsHistoryPage({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-zinc-900">Istorija smena</h1>
-        <Link
-          href="/dashboard?new=1"
-          className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          + Dodaj smenu
-        </Link>
-      </div>
+      <h1 className="text-xl font-semibold text-zinc-900">Istorija smena</h1>
 
       {sp.cancelled && (
         <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
