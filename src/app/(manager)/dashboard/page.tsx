@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import NewShiftForm from "@/components/shifts/NewShiftForm";
+import { cancelShift } from "@/lib/shifts/actions";
 import { setAttendance, markAllWorked } from "@/lib/attendance/actions";
 import { setShiftLead } from "@/lib/lead/actions";
 import { effectiveLeadUserId } from "@/lib/lead";
@@ -54,6 +55,7 @@ export default async function DashboardPage({
     date?: string;
     shift?: string;
     created?: string;
+    cancelled?: string;
     error?: string;
   }>;
 }) {
@@ -224,6 +226,11 @@ export default async function DashboardPage({
       {sp.created && (
         <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
           Smena je sačuvana. ✅
+        </p>
+      )}
+      {sp.cancelled && (
+        <p className="mx-5 mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          Smena je otkazana. ✅
         </p>
       )}
       {sp.error && !openNew && (
@@ -784,6 +791,33 @@ export default async function DashboardPage({
                     </Link>
                   )}
                 </div>
+
+                {shiftDetail.status === "active" &&
+                  shiftDetail.date >= todayStr && (
+                    <details className="mt-3 border-t border-zinc-100 pt-3">
+                      <summary className="cursor-pointer text-center text-sm font-medium text-red-600">
+                        Otkaži smenu
+                      </summary>
+                      <form action={cancelShift} className="mt-2">
+                        <input
+                          type="hidden"
+                          name="id"
+                          value={shiftDetail.id}
+                        />
+                        <input type="hidden" name="back" value={baseUrl} />
+                        <p className="mb-2 text-center text-xs text-zinc-500">
+                          Smena se sklanja iz kalendara (ostaje u istoriji kao
+                          otkazana).
+                        </p>
+                        <button
+                          type="submit"
+                          className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                        >
+                          Potvrdi otkazivanje
+                        </button>
+                      </form>
+                    </details>
+                  )}
               </div>
             )}
           </div>

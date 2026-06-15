@@ -103,6 +103,12 @@ export async function createShift(formData: FormData) {
 export async function cancelShift(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const week = String(formData.get("week") ?? "");
+  const rawBack = String(formData.get("back") ?? "");
+  // Povratak na kalendar (dashboard) kad se otkazuje iz modala.
+  const back =
+    rawBack.startsWith("/dashboard") || rawBack.startsWith("/shifts")
+      ? rawBack
+      : "";
 
   if (!UUID_RE.test(id)) redirect("/shifts?error=invalid");
 
@@ -116,6 +122,11 @@ export async function cancelShift(formData: FormData) {
 
   revalidatePath("/dashboard");
   revalidatePath("/shifts");
+
+  if (back) {
+    const sep = back.includes("?") ? "&" : "?";
+    redirect(`${back}${sep}cancelled=1`);
+  }
   redirect(DATE_RE.test(week) ? `/shifts?week=${week}` : "/shifts?cancelled=1");
 }
 
