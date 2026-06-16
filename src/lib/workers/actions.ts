@@ -57,9 +57,15 @@ export async function createWorker(formData: FormData) {
   redirect("/workers?created=1");
 }
 
+function safeWorkersBack(raw: string): string {
+  return raw.startsWith("/workers") ? raw : "/workers";
+}
+
 export async function setExperience(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const experience = Number(formData.get("experience") ?? 0);
+  const back = safeWorkersBack(String(formData.get("back") ?? "/workers"));
+  const sep = back.includes("?") ? "&" : "?";
 
   if (
     !UUID_RE.test(id) ||
@@ -67,7 +73,7 @@ export async function setExperience(formData: FormData) {
     experience < 0 ||
     experience > 80
   ) {
-    redirect("/workers?error=invalid");
+    redirect(`${back}${sep}error=invalid`);
   }
 
   await requireManager();
@@ -78,23 +84,25 @@ export async function setExperience(formData: FormData) {
     .update({ experience })
     .eq("id", id);
 
-  if (error) redirect("/workers?error=save");
+  if (error) redirect(`${back}${sep}error=save`);
 
   revalidatePath("/workers");
   revalidatePath("/dashboard");
-  redirect("/workers?saved=1");
+  redirect(`${back}${sep}saved=1`);
 }
 
 export async function toggleWorkerActive(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const activate = String(formData.get("activate") ?? "") === "true";
+  const back = safeWorkersBack(String(formData.get("back") ?? "/workers"));
+  const sep = back.includes("?") ? "&" : "?";
 
-  if (!UUID_RE.test(id)) redirect("/workers?error=invalid");
+  if (!UUID_RE.test(id)) redirect(`${back}${sep}error=invalid`);
 
   const managerId = await requireManager();
 
   // Menadžer ne može da deaktivira sam sebe (zaključao bi ceo sistem).
-  if (id === managerId) redirect("/workers?error=self");
+  if (id === managerId) redirect(`${back}${sep}error=self`);
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -102,8 +110,8 @@ export async function toggleWorkerActive(formData: FormData) {
     .update({ is_active: activate })
     .eq("id", id);
 
-  if (error) redirect("/workers?error=save");
+  if (error) redirect(`${back}${sep}error=save`);
 
   revalidatePath("/workers");
-  redirect("/workers");
+  redirect(back);
 }
