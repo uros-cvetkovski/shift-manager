@@ -30,9 +30,14 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 
-  // Bezbednost: diramo SAMO GET navigacije. Sve ostalo (Supabase, auth,
-  // POST/Server Actions, podaci) prolazi direktno na mrežu — ništa se ne kešira.
+  // Bezbednost: diramo SAMO GET. Sve ostalo (POST/Server Actions, izmene)
+  // prolazi direktno na mrežu — ništa se ne kešira.
   if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+
+  // Drugi origin-i (npr. Supabase) — nikad ne diramo, ide direktno na mrežu.
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
     // Network-first: uvek pokušaj svežu stranicu; offline padni na fallback.
@@ -41,6 +46,21 @@ self.addEventListener("fetch", (event) => {
       fetch(request).catch(() =>
         caches.match(OFFLINE_URL, { cacheName: CACHE_VERSION }),
       ),
+    );
+    return;
+  }
+
+  // Statički bundlovi (/_next/static/*) su heširani i nepromenljivi →
+  // cache-first: prvi put sa mreže pa u keš, posle uvek iz keša (brzo + offline).
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.open(CACHE_VERSION).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      }),
     );
   }
 });

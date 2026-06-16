@@ -52,6 +52,10 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Middleware se izvršava na svim rutama osim statičkih fajlova i slika.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Middleware se izvršava na svim rutama osim statičkih fajlova, slika i
+  // javnih PWA fajlova (service worker, offline stranica, manifest) — ovi
+  // ne smeju da idu kroz auth redirect, inače se SW ne može registrovati.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|offline\\.html|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
 };
