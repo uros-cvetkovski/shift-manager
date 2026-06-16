@@ -442,11 +442,6 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <p className="px-5 py-3 text-xs text-zinc-400">
-        Klik na termin otvara detalje sa prijavljenima • 🛟 odobreno/traženo •
-        „čeka” = prijave za odobrenje • + dodaje smenu za taj termin
-      </p>
-
       {/* Modal: nova smena */}
       {openNew && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
