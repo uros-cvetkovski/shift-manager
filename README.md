@@ -8,19 +8,35 @@ Built as a responsive web app that installs as a PWA on mobile, since most of th
 
 ## Screenshots
 
-<!--
-Add screenshots to docs/screenshots/ and reference them here, e.g.:
+### Manager — weekly schedule
+Shift type × day matrix with pool toggle. Green marks completed shifts, colour-coded by type otherwise, with staffing counts and pending applications per slot.
 
-### Manager — weekly calendar
 ![Manager calendar](docs/screenshots/manager-calendar.png)
 
-### Shift detail — attendance and shift lead
-![Shift modal](docs/screenshots/shift-modal.png)
+### Approvals queue
+Shift applications, swap requests and time-off requests in a single queue.
+
+![Approvals](docs/screenshots/approvals.png)
 
 ### Worker — my schedule
-![Worker schedule](docs/screenshots/worker-schedule.png)
--->
+Workers apply directly from the calendar. Pending applications can be withdrawn until a manager decides.
 
+![Worker schedule](docs/screenshots/worker-schedule.png)
+
+### Staff management
+Search and filter by status and role, with seniority used to auto-assign shift leads.
+
+![Staff](docs/screenshots/staff.png)
+
+### Reports
+Hours per worker over a date range, with CSV export and a print-friendly view.
+
+![Reports](docs/screenshots/reports.png)
+
+### Shift history
+Computed status per shift — upcoming, completed, or cancelled with the reason shown.
+
+![History](docs/screenshots/history.png)
 ---
 
 ## Features
